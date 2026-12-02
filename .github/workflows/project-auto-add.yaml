@@ -8,6 +8,6 @@ permissions:
   contents: read
 jobs:
   add-to-project:
-    uses: jmmaloney4/sector7/.github/workflows/add-to-project.yml@035fb7fa9e95bbee3d433a48c894adfd9f492f0b # main
+    uses: jmmaloney4/sector7/.github/workflows/add-to-project.yml@2bc7fcfbad836d9d509b22f903170af69d80fb67 # main
     with:
       runs-on: self-hosted
