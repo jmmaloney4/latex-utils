@@ -12,7 +12,14 @@
     nix-unit.follows = "jackpkgs/nix-unit";
     flake-root.follows = "jackpkgs/flake-root";
     mission-control.url = "github:Platonic-Systems/mission-control";
-    mkdocs-flake.url = "github:applicative-systems/mkdocs-flake";
+    mkdocs-flake = {
+      url = "github:applicative-systems/mkdocs-flake";
+      # Follow the fleet nixpkgs pin (#83) so mkdocs-flake does not drag a
+      # second, stale nixpkgs (and a second treefmt-nix/nixpkgs pair) into the
+      # lock. jackpkgs exposes its treefmt-nix input as `treefmt`.
+      inputs.nixpkgs.follows = "nixpkgs";
+      inputs.treefmt-nix.follows = "jackpkgs/treefmt";
+    };
   };
 
   outputs = flakeInputs @ {
