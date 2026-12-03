@@ -143,6 +143,9 @@
             // (import ./tests/vscodeSettingsContent.nix {inherit pkgs lib;})
             // (import ./tests/normalizeErrorPaths.nix {inherit pkgs lib;});
         };
+        checks.deterministic-pdf-id = import ./tests/deterministicPdfId.nix {
+          inherit pkgs lib;
+        };
         # treefmt config is managed by jackpkgs.fmt module
         # alejandra and latexindent are enabled by default
         jackpkgs.fmt = {
