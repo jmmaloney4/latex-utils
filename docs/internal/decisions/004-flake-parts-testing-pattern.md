@@ -1,5 +1,7 @@
 # 004: Testing flake-parts Modules with nix-unit
 
+> **Update (latex-utils#36):** `tests/test-flake-helpers.nix` has been replaced by `tests/fixtures.nix`, which evaluates the shared test flakes once for the whole suite instead of once per test file. The harness flake `tests/flake.nix` is unchanged. References below to the helper describe the original design.
+
 **Status:** Accepted\
 **Date:** 2025-06-03\
 **Author:** o4-mini (AI agent)

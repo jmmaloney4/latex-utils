@@ -93,7 +93,16 @@
             inherit (flakeInputs) nixpkgs flake-parts;
             latex-utils = flakeInputs.self;
           };
-          tests =
+          tests = let
+            # Shared flake-parts fixtures for the integration tests: built once
+            # here and handed to every test that needs a flake, so the module
+            # graph is evaluated once per fixture, not once per test file
+            # (jmmaloney4/latex-utils#36). Pure/unit tests below do not take it.
+            fixtures = import ./tests/fixtures.nix {
+              inherit pkgs system;
+              inputs = flakeInputs;
+            };
+          in
             {
               findLatexPackages = import ./tests/findLatexPackages.nix {
                 inherit pkgs lib;
@@ -109,15 +118,13 @@
                 inherit pkgs lib;
               };
               devShellLatexUtils = import ./tests/devShellLatexUtils.nix {
-                inherit pkgs lib system;
-                inputs = flakeInputs;
+                inherit pkgs lib system fixtures;
               };
               normalizeExtraTexPackages = import ./tests/normalizeExtraTexPackages.nix {
                 inherit pkgs lib;
               };
               devShellFragments = import ./tests/devShellFragments.nix {
-                inherit pkgs lib system;
-                inputs = flakeInputs;
+                inherit pkgs lib system fixtures;
               };
               documentsPackage = import ./tests/documentsPackage.nix {
                 inherit pkgs lib system;
@@ -125,20 +132,16 @@
               };
               # Documentation validation tests
               documentationValidation = import ./tests/documentationValidation.nix {
-                inherit pkgs lib system;
-                inputs = flakeInputs;
+                inherit pkgs lib system fixtures;
               };
               accessPathValidation = import ./tests/accessPathValidation.nix {
-                inherit pkgs lib system;
-                inputs = flakeInputs;
+                inherit pkgs lib system fixtures;
               };
               packageReferenceValidation = import ./tests/packageReferenceValidation.nix {
-                inherit pkgs lib system;
-                inputs = flakeInputs;
+                inherit pkgs lib system fixtures;
               };
               documentationIntegrationCheck = import ./tests/documentationIntegrationCheck.nix {
-                inherit pkgs lib system;
-                inputs = flakeInputs;
+                inherit pkgs lib system fixtures;
               };
               latexmkEngineAndOutputs = import ./tests/latexmkEngineAndOutputs.nix {
                 inherit pkgs lib system;
