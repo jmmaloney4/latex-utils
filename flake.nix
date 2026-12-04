@@ -59,7 +59,7 @@
 
         nodejs = {
           enable = true;
-          pnpmDepsHash = "sha256-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=";
+          pnpmDepsHash = "sha256-cClMsYMlkR3eXadyU0sAP5SEgVx/SEDhxmjDXDK6Q3w=";
         };
 
         pulumi = {
