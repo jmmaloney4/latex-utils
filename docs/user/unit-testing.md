@@ -51,27 +51,36 @@ If your tests aren't running, check that all test attribute names start with "te
   }
   ```
 
-### 2. **Flake-parts Output Tests (with Test Harness Flake and Helper)**
+### 2. **Flake-parts Output Tests (with Shared Fixtures)**
 
 - **Do NOT** use `lib.evalModules` on flake-parts modules.
 
 - **Do NOT** import the module file directly for output tests.
 
-- Instead, use the dedicated test harness flake at `tests/flake.nix` **and** the helper at `tests/test-flake-helpers.nix` to realize the outputs for a system:
+- **Do NOT** evaluate a flake yourself (`import ./flake.nix`, `flake-parts.lib.mkFlake`) inside a test file. Each such call re-evaluates the whole module graph once per test file.
+
+- Instead, take the `fixtures` argument. `tests/fixtures.nix` is imported once in the root `flake.nix` and evaluates each flake-parts fixture at most once for the whole suite:
+
+  - `fixtures.harness` -- outputs of the harness flake at `tests/flake.nix` (no documents, VS Code on)
+  - `fixtures.withDocument` -- outputs of a flake with one document, `test.pdf`
+  - `fixtures.mkFixture moduleConfig` -- a fresh evaluation for a test that genuinely needs its own configuration (use sparingly)
 
   ```nix
-  { pkgs, lib, ... }:
+  { lib, system, fixtures, ... }:
   let
-    flake = import ./flake.nix;
-    system = pkgs.stdenv.hostPlatform.system or "x86_64-linux";
-    outputs = import ./test-flake-helpers.nix { inherit flake system; };
-    fullShell = outputs.devShells.full;
+    outputs = fixtures.harness;
+    shell = outputs.latex-utils.${system}.unifiedTexShell;
   in {
-    testFullShellIsPackage = lib.isDerivation fullShell;
+    testShellIsPackage = {
+      expr = lib.isDerivation shell;
+      expected = true;
+    };
   }
   ```
 
-- The helper is necessary because the flake-parts outputs function expects more than just `system` (it also needs `self`, `nixpkgs`, `pkgs`, etc.). The helper ensures all required arguments are passed.
+  Wire a new integration test in `flake.nix` with `inherit pkgs lib system fixtures;`. Pure/unit tests do not take `fixtures` and never pay the harness cost.
+
+- The fixtures exist because the flake-parts outputs function expects more than just `system` (it also needs `self`, `nixpkgs`, etc.); `fixtures.nix` supplies all required arguments.
 
 - For composable shell fragments, you can compose them in the test and assert on the result.
 
@@ -129,10 +138,10 @@ outputs = inputs@{ flake-parts, ... }:
 #### Example (accessing outputs in a test):
 
 ```nix
+{ lib, system, fixtures, ... }:
 let
-  flake = import ./flake.nix;
-  outputs = import ./test-flake-helpers.nix { inherit flake system; };
-  fullShell = outputs.devShells.full;
+  outputs = fixtures.harness;
+  fullShell = outputs.devShells.${system}.full;
 in {
   test_fullShell_is_package = lib.isDerivation fullShell;
 }
@@ -148,7 +157,7 @@ in {
 - Place all tests in the `tests/` directory.
 - **Use test names that start with "test"** - this is required for nix-unit to recognize them.
 - Use descriptive attribute names for each test after the "test" prefix (e.g., `testBasicPackageExtraction`).
-- For tests that should only run on Linux (not Darwin), use a conditional on `pkgs.stdenv.isDarwin`.
+- For tests that should only run on Linux (not Darwin), use a conditional on `pkgs.stdenv.hostPlatform.isDarwin`.
 - If you need to test a function that expects a flake-parts context, always go through the test harness flake outputs using the helper.
 
 ### 5. **Coverage for Public Interfaces**

@@ -42,14 +42,18 @@
 
   unifiedTexEnv = pkgs.texlive.withPackages (_: texlivePackagesList);
 
-  # Wrap ltex-ls to only see the unified TeX Live binaries
+  # Wrap ltex-ls-plus (ltex-ls is archived upstream, gone from nixpkgs) to only see the unified TeX Live binaries
   ltexLsWrapped = pkgs.writeShellScriptBin "ltex-ls" ''
     export PATH=${lib.makeBinPath [unifiedTexEnv]}
-    exec ${pkgs.ltex-ls}/bin/ltex-ls "\$@"
+    exec ${pkgs.ltex-ls-plus}/bin/ltex-ls-plus "$@"
   '';
 
   engineCommand = "${lib.getExe' unifiedTexEnv engine} -interaction=nonstopmode -file-line-error -synctex=1 %O %S";
-  engineFlag = "-pdflatex=${lib.escapeShellArg engineCommand}";
+  # One latexmk argv. Do not escapeShellArg `engineCommand` before wrapping it
+  # in `-pdflatex=...`: that bakes literal quotes into the value, and latexmk
+  # then treats the whole command line as argv[0]:
+  #   sh: /nix/store/.../lualatex -interaction=...: No such file or directory
+  engineFlag = "-pdflatex=${engineCommand}";
   defaultLatexmkArgs = [
     "-pdf"
     "-interaction=nonstopmode"
@@ -61,8 +65,11 @@
     "-output-directory=.latex-build"
     engineFlag
   ];
-  defaultLatexmkArgsString = lib.concatStringsSep " " defaultLatexmkArgs;
-  defaultLatexmkArgsShell = lib.concatMapStringsSep "\n" (arg: "      \"${arg}\"") defaultLatexmkArgs;
+  # LATEXMK_OPTS is eval'd into a bash array; each element must be a
+  # separately escaped word so the engine flag stays one argv.
+  defaultLatexmkArgsString = lib.concatMapStringsSep " " lib.escapeShellArg defaultLatexmkArgs;
+  # Wrapper DEFAULT_ARGS=( ... ): same per-element escaping, one per line.
+  defaultLatexmkArgsShell = lib.concatMapStringsSep "\n" (arg: "      ${lib.escapeShellArg arg}") defaultLatexmkArgs;
 
   # Thin latexmk wrapper with shared defaults
   latexmkWrapper = pkgs.writeShellScriptBin "latexmk" ''
@@ -91,7 +98,7 @@
     texlive = unifiedTexEnv;
     latexmk = latexmkWrapper;
     latexindent = pkgs.writeShellScriptBin "latexindent" ''
-      exec ${lib.getExe' unifiedTexEnv "latexindent"} "\$@"
+      exec ${lib.getExe' unifiedTexEnv "latexindent"} "$@"
     '';
   };
 
