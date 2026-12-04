@@ -5,7 +5,7 @@
 }: let
   latexLib = import ../lib/default.nix {inherit pkgs;};
 in
-  nixUnitLib.addCoverage latexLib {
+  nixUnitLib.coverage.addCoverage latexLib {
     trace = {
       testExposed = builtins.isFunction latexLib.trace;
     };

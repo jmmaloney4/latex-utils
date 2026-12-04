@@ -168,7 +168,7 @@ Use `nix-unit`'s coverage helper to assert that each public attribute has a corr
 let
   public = import ../lib/default.nix { inherit pkgs; };
 in
-  nixUnitLib.addCoverage public {
+  nixUnitLib.coverage.addCoverage public {
     findLatexPackages.testExposed = builtins.isFunction public.findLatexPackages;
   }
 ```
