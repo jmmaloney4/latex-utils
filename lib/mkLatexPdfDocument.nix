@@ -53,7 +53,10 @@ Parameters (passed as an attribute set):
   buildPhase (string, optional):
     Custom build phase script. Overrides the default `latexmk` call.
   installPhase (string, optional):
-    Custom install phase script. Overrides the default PDF move.
+    Custom install phase script. Overrides the default install step, which
+    rewrites the PDF trailer /ID to a content-derived value via qpdf (so builds are
+    bit-reproducible) and moves the result to `$out`. A custom installPhase
+    must do the same itself if it needs reproducible output.
   engine (string, optional, default: "lualatex"):
     Default engine passed to latexmk (one of: "lualatex", "xelatex", "pdflatex").
 
@@ -191,6 +194,8 @@ in
       (args.nativeBuildInputs or [])
       ++ [
         texEnv
+        pkgs.qpdf
+        pkgs.jq
         pkgs.fontconfig
         fontconfigCache
       ];
@@ -244,6 +249,34 @@ in
     installPhase =
       args.installPhase
       or ''
-        mv output.pdf $out
+        # The engine bakes build entropy (wall clock + file metadata) into the
+        # trailer /ID, which is the only byte-level difference between two
+        # otherwise identical builds (#58). Dates are already pinned (stdenv
+        # exports SOURCE_DATE_EPOCH=315532800 and the texlive wrapper honours
+        # it), so SOURCE_DATE_EPOCH alone does not help.
+        #
+        # `qpdf --deterministic-id` alone is NOT enough: when the input already
+        # has an /ID, qpdf keeps its first element and only regenerates the
+        # second. So round-trip through qpdf's lossless JSON form with the
+        # trailer /ID removed; qpdf then writes a fresh /ID with both elements
+        # derived from the file contents (not --static-id, which would give
+        # every document the same ID). Engine-agnostic.
+        # qpdf exits 3 for warnings but still writes a usable file.
+        rc=0
+        qpdf --json --json-output --json-stream-data=inline \
+          output.pdf output.json || rc=$?
+        if [ "$rc" -ne 0 ] && [ "$rc" -ne 3 ]; then
+          echo "qpdf failed to export the PDF to JSON (exit $rc)" >&2
+          exit "$rc"
+        fi
+        jq -c 'del(.qpdf[1].trailer.value["/ID"])' output.json > output.noid.json
+        rc=0
+        qpdf --deterministic-id --json-input output.noid.json \
+          output.deterministic.pdf || rc=$?
+        if [ "$rc" -ne 0 ] && [ "$rc" -ne 3 ]; then
+          echo "qpdf failed to rebuild the PDF with a deterministic /ID (exit $rc)" >&2
+          exit "$rc"
+        fi
+        mv output.deterministic.pdf $out
       '';
   }

@@ -12,7 +12,14 @@
     nix-unit.follows = "jackpkgs/nix-unit";
     flake-root.follows = "jackpkgs/flake-root";
     mission-control.url = "github:Platonic-Systems/mission-control";
-    mkdocs-flake.url = "github:applicative-systems/mkdocs-flake";
+    mkdocs-flake = {
+      url = "github:applicative-systems/mkdocs-flake";
+      # Follow the fleet nixpkgs pin (#83) so mkdocs-flake does not drag a
+      # second, stale nixpkgs (and a second treefmt-nix/nixpkgs pair) into the
+      # lock. jackpkgs exposes its treefmt-nix input as `treefmt`.
+      inputs.nixpkgs.follows = "nixpkgs";
+      inputs.treefmt-nix.follows = "jackpkgs/treefmt";
+    };
   };
 
   outputs = flakeInputs @ {
@@ -52,7 +59,7 @@
 
         nodejs = {
           enable = true;
-          pnpmDepsHash = "sha256-OWd3e4BBWJBCmZBNz1MWxcpl6GDFElZKAWUsp+eg1rA=";
+          pnpmDepsHash = "sha256-SDoMHojV87gvftOr4fKsTLk4tchpbyWKrenXUAkhMEY=";
         };
 
         pulumi = {
@@ -86,7 +93,16 @@
             inherit (flakeInputs) nixpkgs flake-parts;
             latex-utils = flakeInputs.self;
           };
-          tests =
+          tests = let
+            # Shared flake-parts fixtures for the integration tests: built once
+            # here and handed to every test that needs a flake, so the module
+            # graph is evaluated once per fixture, not once per test file
+            # (jmmaloney4/latex-utils#36). Pure/unit tests below do not take it.
+            fixtures = import ./tests/fixtures.nix {
+              inherit pkgs system;
+              inputs = flakeInputs;
+            };
+          in
             {
               findLatexPackages = import ./tests/findLatexPackages.nix {
                 inherit pkgs lib;
@@ -102,15 +118,13 @@
                 inherit pkgs lib;
               };
               devShellLatexUtils = import ./tests/devShellLatexUtils.nix {
-                inherit pkgs lib system;
-                inputs = flakeInputs;
+                inherit pkgs lib system fixtures;
               };
               normalizeExtraTexPackages = import ./tests/normalizeExtraTexPackages.nix {
                 inherit pkgs lib;
               };
               devShellFragments = import ./tests/devShellFragments.nix {
-                inherit pkgs lib system;
-                inputs = flakeInputs;
+                inherit pkgs lib system fixtures;
               };
               documentsPackage = import ./tests/documentsPackage.nix {
                 inherit pkgs lib system;
@@ -118,20 +132,16 @@
               };
               # Documentation validation tests
               documentationValidation = import ./tests/documentationValidation.nix {
-                inherit pkgs lib system;
-                inputs = flakeInputs;
+                inherit pkgs lib system fixtures;
               };
               accessPathValidation = import ./tests/accessPathValidation.nix {
-                inherit pkgs lib system;
-                inputs = flakeInputs;
+                inherit pkgs lib system fixtures;
               };
               packageReferenceValidation = import ./tests/packageReferenceValidation.nix {
-                inherit pkgs lib system;
-                inputs = flakeInputs;
+                inherit pkgs lib system fixtures;
               };
               documentationIntegrationCheck = import ./tests/documentationIntegrationCheck.nix {
-                inherit pkgs lib system;
-                inputs = flakeInputs;
+                inherit pkgs lib system fixtures;
               };
               latexmkEngineAndOutputs = import ./tests/latexmkEngineAndOutputs.nix {
                 inherit pkgs lib system;
@@ -145,6 +155,9 @@
             // (import ./tests/moduleOptions.nix {inherit pkgs lib;})
             // (import ./tests/vscodeSettingsContent.nix {inherit pkgs lib;})
             // (import ./tests/normalizeErrorPaths.nix {inherit pkgs lib;});
+        };
+        checks.deterministic-pdf-id = import ./tests/deterministicPdfId.nix {
+          inherit pkgs lib;
         };
         # treefmt config is managed by jackpkgs.fmt module
         # alejandra and latexindent are enabled by default
