@@ -1,4 +1,4 @@
-{lib}: {
+{lib}: rec {
   # Define custom types for extraTexPackages
   extraTexPackagesType =
     lib.types.either
