@@ -88,21 +88,20 @@
         };
         documentation.mkdocs-root = ./.;
         nix-unit = {
-          inputs = {
-            # Pass every resolved flake input used to evaluate this flake so the
-            # nix-unit check can run from the sandbox without fetching them.
-            inherit (flakeInputs)
-              nixpkgs
-              flake-parts
-              systems
-              nix-unit
-              jackpkgs
-              flake-root
-              mission-control
-              mkdocs-flake
-              ;
-            latex-utils = flakeInputs.self;
-          };
+          # Every flake input, and every input of an input as "parent/child", so
+          # the sandboxed nix-unit run overrides the whole lock graph and fetches
+          # nothing (#4). Derived from flakeInputs, so a lock bump needs no edit
+          # here: a hand-written list missed transitive ones such as
+          # jackpkgs/lean4-nix/flake-parts/nixpkgs-lib.
+          inputs = let
+            closure = prefix: ins:
+              lib.concatMapAttrs (name: input:
+                {"${prefix}${name}" = input;}
+                // lib.optionalAttrs (input ? inputs) (closure "${prefix}${name}/" input.inputs))
+              ins;
+          in
+            closure "" (removeAttrs flakeInputs ["self"])
+            // {latex-utils = flakeInputs.self;};
           tests = let
             # Shared flake-parts fixtures for the integration tests: built once
             # here and handed to every test that needs a flake, so the module
