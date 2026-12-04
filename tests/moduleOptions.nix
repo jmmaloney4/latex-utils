@@ -314,12 +314,12 @@ in {
 
   testCommonAndDocumentAdditionalSourcesPropagateToBuild = {
     expr = let
-      buildPhaseParts = lib.splitString "${documentSharedSource}" composedSourceDrv.buildPhase;
+      buildPhaseParts = lib.splitString (builtins.unsafeDiscardStringContext "${documentSharedSource}") composedSourceDrv.buildPhase;
     in
-      lib.hasInfix "${moduleSharedSource}" composedSourceDrv.buildPhase
-      && lib.hasInfix "${documentSharedSource}" composedSourceDrv.buildPhase
+      lib.hasInfix (builtins.unsafeDiscardStringContext "${moduleSharedSource}") composedSourceDrv.buildPhase
+      && lib.hasInfix (builtins.unsafeDiscardStringContext "${documentSharedSource}") composedSourceDrv.buildPhase
       && builtins.length buildPhaseParts > 1
-      && lib.hasInfix "${moduleSharedSource}" (builtins.elemAt buildPhaseParts 1);
+      && lib.hasInfix (builtins.unsafeDiscardStringContext "${moduleSharedSource}") (builtins.elemAt buildPhaseParts 1);
     expected = true;
   };
 }

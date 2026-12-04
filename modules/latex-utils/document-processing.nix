@@ -72,28 +72,28 @@
           additionalSourceFilesByRoot
         )
       );
-      orderedAdditionalSearchPaths =
-        builtins.concatLists (
-          map
-          (entry: let
-            searchDirectoriesForEntry = lib.lists.unique (
-              [entry.rootPath]
-              ++ builtins.concatLists (
-                map (filePath: collectAncestorDirectories entry.rootPath (builtins.dirOf filePath)) entry.files
+      orderedAdditionalSearchPaths = builtins.concatLists (
+        map
+        (entry: let
+          searchDirectoriesForEntry = lib.lists.unique (
+            [entry.rootPath]
+            ++ builtins.concatLists (
+              map (filePath: collectAncestorDirectories entry.rootPath (builtins.dirOf filePath)) entry.files
+            )
+          );
+        in
+          builtins.concatLists (
+            map
+            (searchDirectory:
+              builtins.filter (
+                filePath:
+                  filePath == searchDirectory || builtins.dirOf filePath == searchDirectory
               )
-            );
-          in
-            builtins.concatLists (
-              map
-              (searchDirectory:
-                builtins.filter (
-                  filePath:
-                    filePath == searchDirectory || builtins.dirOf filePath == searchDirectory
-                ) entry.files)
-              searchDirectoriesForEntry
-            ))
-          additionalSourceFilesByRoot
-        );
+              entry.files)
+            searchDirectoriesForEntry
+          ))
+        additionalSourceFilesByRoot
+      );
 
       # Get all LaTeX files for this document in the same effective precedence
       # order as the build: workingDirectory first, then TEXINPUTS directories.

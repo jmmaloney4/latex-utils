@@ -138,13 +138,11 @@ with lib; let
       });
 
   additionalTexInputs = args._additionalTexInputs or [];
-  validatedAdditionalTexInputs =
-    let
-      renderedPaths = map toString additionalTexInputs;
-      hasTexinputsSeparators = path: lib.hasInfix ":" path || lib.hasInfix ";" path;
-    in
-      assert builtins.all (path: !hasTexinputsSeparators path) renderedPaths;
-        renderedPaths;
+  validatedAdditionalTexInputs = let
+    renderedPaths = map toString additionalTexInputs;
+    hasTexinputsSeparators = path: lib.hasInfix ":" path || lib.hasInfix ";" path;
+  in
+    assert builtins.all (path: !hasTexinputsSeparators path) renderedPaths; renderedPaths;
   texInputsValue = lib.concatStringsSep ":" (["."] ++ validatedAdditionalTexInputs);
 
   allPackages =

@@ -163,13 +163,13 @@ Extend the VSCode shell:
 
 ### Configuration Options
 
-| Option                            | Type               | Default      | Description                                     |
-| --------------------------------- | ------------------ | ------------ | ----------------------------------------------- |
-| `latex-utils.enableVSCode`        | `bool`             | `true`       | Enable VSCode integration in dev shells         |
-| `latex-utils.documents`           | `list`             | `[]`         | Documents to build                              |
-| `latex-utils.extraTexPackages`    | `list` or function | `[]`         | Additional packages for all documents           |
-| `latex-utils.commonAdditionalSources` | `list of paths`   | `[]`         | Shared source roots added to all documents' LaTeX search path |
-| `latex-utils.latexmk.engine`      | `enum`             | `"lualatex"` | Default engine: `lualatex`/`xelatex`/`pdflatex` |
+| Option                                | Type               | Default      | Description                                                   |
+| ------------------------------------- | ------------------ | ------------ | ------------------------------------------------------------- |
+| `latex-utils.enableVSCode`            | `bool`             | `true`       | Enable VSCode integration in dev shells                       |
+| `latex-utils.documents`               | `list`             | `[]`         | Documents to build                                            |
+| `latex-utils.extraTexPackages`        | `list` or function | `[]`         | Additional packages for all documents                         |
+| `latex-utils.commonAdditionalSources` | `list of paths`    | `[]`         | Shared source roots added to all documents' LaTeX search path |
+| `latex-utils.latexmk.engine`          | `enum`             | `"lualatex"` | Default engine: `lualatex`/`xelatex`/`pdflatex`               |
 
 Shell fragments can be accessed from flake outputs:
 
@@ -390,14 +390,14 @@ ______________________________________________________________________
 
 ### Document Options
 
-| Option              | Type               | Default    | Description                                |
-| ------------------- | ------------------ | ---------- | ------------------------------------------ |
-| `name`              | `string`           | required   | PDF and package name                       |
-| `src`               | `path`             | required   | Source directory                           |
-| `workingDirectory`  | `string`           | `.`        | Build directory within `src`               |
-| `inputFile`         | `string`           | `main.tex` | Main `.tex` file                           |
+| Option              | Type               | Default    | Description                                                   |
+| ------------------- | ------------------ | ---------- | ------------------------------------------------------------- |
+| `name`              | `string`           | required   | PDF and package name                                          |
+| `src`               | `path`             | required   | Source directory                                              |
+| `workingDirectory`  | `string`           | `.`        | Build directory within `src`                                  |
+| `inputFile`         | `string`           | `main.tex` | Main `.tex` file                                              |
 | `additionalSources` | `list of paths`    | `[]`       | Extra source roots added to this document's LaTeX search path |
-| `extraTexPackages`  | `list` or function | `[]`       | Additional packages                        |
+| `extraTexPackages`  | `list` or function | `[]`       | Additional packages                                           |
 
 ### Shared templates and composable source paths
 

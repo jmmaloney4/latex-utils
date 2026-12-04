@@ -90,23 +90,24 @@ in {
   testAdditionalSourcesComposeDocumentSrc = {
     expr =
       lib.hasInfix "TEXINPUTS" additionalSourcesDrv.buildPhase
-      && lib.hasInfix "${sharedTemplateSrc}" additionalSourcesDrv.buildPhase;
+      && lib.hasInfix (builtins.unsafeDiscardStringContext "${sharedTemplateSrc}") additionalSourcesDrv.buildPhase;
     expected = true;
   };
 
   testCommonAdditionalSourcesComposeDocumentSrc = {
     expr =
       lib.hasInfix "TEXINPUTS" commonSourcesDrv.buildPhase
-      && lib.hasInfix "${sharedTemplateSrc}" commonSourcesDrv.buildPhase;
+      && lib.hasInfix (builtins.unsafeDiscardStringContext "${sharedTemplateSrc}") commonSourcesDrv.buildPhase;
     expected = true;
   };
 
   testDocumentAdditionalSourcesPrecedeCommonSources = {
     expr = let
-      buildPhaseParts = lib.splitString "${documentOverrideSrc}" precedenceDrv.buildPhase;
+      buildPhaseParts = lib.splitString (builtins.unsafeDiscardStringContext "${documentOverrideSrc}") precedenceDrv.buildPhase;
     in
-      builtins.length buildPhaseParts > 1
-      && lib.hasInfix "${sharedTemplateSrc}" (builtins.elemAt buildPhaseParts 1);
+      builtins.length buildPhaseParts
+      > 1
+      && lib.hasInfix (builtins.unsafeDiscardStringContext "${sharedTemplateSrc}") (builtins.elemAt buildPhaseParts 1);
     expected = true;
   };
 }
