@@ -7,22 +7,37 @@
 in
   nixUnitLib.coverage.addCoverage latexLib {
     trace = {
-      testExposed = builtins.isFunction latexLib.trace;
+      testExposed = {
+        expr = builtins.isFunction latexLib.trace;
+        expected = true;
+      };
     };
 
     findLatexFiles = {
-      testExposed = builtins.isFunction latexLib.findLatexFiles;
+      testExposed = {
+        expr = builtins.isFunction latexLib.findLatexFiles;
+        expected = true;
+      };
     };
 
     findLatexPackages = {
-      testExposed = builtins.isFunction latexLib.findLatexPackages;
+      testExposed = {
+        expr = builtins.isFunction latexLib.findLatexPackages;
+        expected = true;
+      };
     };
 
     mkLatexPdfDocument = {
-      testExposed = builtins.isFunction latexLib.mkLatexPdfDocument;
+      testExposed = {
+        expr = builtins.isFunction latexLib.mkLatexPdfDocument;
+        expected = true;
+      };
     };
 
     mkLatexDocument = {
-      testExposed = builtins.isFunction latexLib.mkLatexDocument;
+      testExposed = {
+        expr = builtins.isFunction latexLib.mkLatexDocument;
+        expected = true;
+      };
     };
   }
