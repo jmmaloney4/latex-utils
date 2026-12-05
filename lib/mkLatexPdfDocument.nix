@@ -31,6 +31,9 @@ Parameters (passed as an attribute set):
     - A function that takes discovered packages (attrset) and returns one of the above lists.
     - An attrset of already normalized packages (internal use).
     See `normalizeExtraTexPackages.nix` for full details on supported formats.
+  _additionalTexInputs (list of paths, optional):
+    Internally used by the module to add shared source directories to TEXINPUTS
+    without requiring a custom buildPhase override.
   _preNormalizedExtraPackages (attrset, optional):
     Internally used by the main module to pass already normalized `extraTexPackages`.
     If provided, `extraTexPackages` is ignored for normalization.
@@ -134,6 +137,14 @@ with lib; let
         discoveredPackages = discovered;
       });
 
+  additionalTexInputs = args._additionalTexInputs or [];
+  validatedAdditionalTexInputs = let
+    renderedPaths = map toString additionalTexInputs;
+    hasTexinputsSeparators = path: lib.hasInfix ":" path || lib.hasInfix ";" path;
+  in
+    assert builtins.all (path: !hasTexinputsSeparators path) renderedPaths; renderedPaths;
+  texInputsValue = lib.concatStringsSep ":" (["."] ++ validatedAdditionalTexInputs);
+
   allPackages =
     {
       inherit scheme;
@@ -201,6 +212,17 @@ in
         export TEXMFCACHE="$XDG_CACHE_HOME/texmf-var"
         export TEXMFCONFIG="$XDG_CACHE_HOME/texmf-config"
         export TEXMFHOME="$XDG_CACHE_HOME/texmf-home"
+        # The shared roots go on every kpathsea search path a document build
+        # resolves through: TEXINPUTS for .tex/.cls/.sty, BIBINPUTS for .bib
+        # databases (bibtex, and biber via kpsewhich), BSTINPUTS for .bst
+        # styles. The trailing ":" keeps the TeX Live defaults.
+        for kpseVar in TEXINPUTS BIBINPUTS BSTINPUTS; do
+          if [ -n "''${!kpseVar:-}" ]; then
+            export "$kpseVar=${texInputsValue}:''${!kpseVar}"
+          else
+            export "$kpseVar=${texInputsValue}:"
+          fi
+        done
         export FONTCONFIG_CACHE_DIR="${fontconfigCache}/fontconfig"
         export FONTCONFIG_FILE="${pkgs.fontconfig.out}/etc/fonts/fonts.conf"
 
