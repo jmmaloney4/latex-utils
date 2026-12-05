@@ -3,10 +3,12 @@
   lib,
   pkgs,
   documents,
+  notebooks ? [],
   enableVSCode,
   flakeCheck,
   # Document processing outputs
   mkDoc,
+  mkNotebook ? null,
   # TeX environment outputs
   unifiedPackages,
   unifiedTexShell,
@@ -15,12 +17,65 @@
   latexUtilsVSCodeFragment,
   vscodeSettingsCustomApp,
 }: let
-  # Create document packages
-  docPkgs = builtins.listToAttrs (map (doc: {
-      name = lib.removeSuffix ".pdf" doc.name;
-      value = mkDoc doc;
+  pdfFileName = name:
+    if lib.hasSuffix ".pdf" name
+    then name
+    else "${name}.pdf";
+
+  # Every document of every kind, LaTeX first so existing consumers keep their
+  # `default`. `build` is lazy: nothing is built or even instantiated until a
+  # package is forced.
+  allEntries =
+    map (doc: {
+      kind = "documents";
+      inherit (doc) name;
+      packageName = lib.removeSuffix ".pdf" doc.name;
+      # Unchanged from before notebooks existed: the aggregate copies a
+      # LaTeX document under its declared name.
+      fileName = doc.name;
+      build = mkDoc doc;
     })
-    documents);
+    documents
+    ++ map (nb: {
+      kind = "notebooks";
+      inherit (nb) name;
+      packageName = lib.removeSuffix ".pdf" nb.name;
+      fileName = pdfFileName nb.name;
+      build = mkNotebook nb;
+    })
+    notebooks;
+
+  # Illegal states are refused here, once, over the combined list. They can
+  # not be spelled in the option types (a notebook has no `inputFile`), but
+  # these two can only be seen across entries or in the value of `src`.
+  collisionProblems = let
+    byPackage = lib.groupBy (e: e.packageName) allEntries;
+    colliding = lib.filterAttrs (_: es: builtins.length es > 1) byPackage;
+  in
+    lib.mapAttrsToList (
+      pkg: es: "entries ${lib.concatMapStringsSep " and " (e: "'${e.name}' (latex-utils.${e.kind})") es} all map to the package name '${pkg}'; package names must be unique across latex-utils.documents and latex-utils.notebooks"
+    )
+    colliding;
+
+  notebookSrcProblems =
+    map (
+      nb: "latex-utils.notebooks entry '${nb.name}' has src '${toString nb.src}', which is not a .md file; notebooks must be MyST markdown (.md)"
+    )
+    (builtins.filter (nb: !(lib.hasSuffix ".md" (toString nb.src))) notebooks);
+
+  problems = collisionProblems ++ notebookSrcProblems;
+
+  entries =
+    if problems == []
+    then allEntries
+    else throw ("latex-utils: " + lib.concatStringsSep "\nlatex-utils: " problems);
+
+  # Create document packages
+  docPkgs = builtins.listToAttrs (map (e: {
+      name = e.packageName;
+      value = e.build;
+    })
+    entries);
 
   # Check: rebuild all PDFs and fail if any change
   latexCheck =
@@ -28,20 +83,20 @@
       buildInputs = [pkgs.diffutils];
     } ''
       set -e
-      for pdf in ${toString (map (doc: mkDoc doc) documents)}; do
+      for pdf in ${toString (map (e: e.build) entries)}; do
         cp "$pdf" "$out-$(basename "$pdf")"
       done
       # In real use, compare with committed PDFs or previous build
     '';
 
   # Aggregate package that builds all documents
-  documentsPackage = lib.optionalAttrs (documents != []) {
+  documentsPackage = lib.optionalAttrs (entries != []) {
     documents = pkgs.runCommand "latex-documents" {} ''
       mkdir -p $out
-      ${lib.concatMapStrings (doc: ''
-          cp "${mkDoc doc}" "$out/${doc.name}"
+      ${lib.concatMapStrings (e: ''
+          cp "${e.build}" "$out/${e.fileName}"
         '')
-        documents}
+        entries}
     '';
   };
 in {
@@ -59,8 +114,8 @@ in {
     // vscodeIntegration
     // documentsPackage
     // (
-      if documents != []
-      then {default = mkDoc (builtins.head documents);}
+      if entries != []
+      then {default = (builtins.head entries).build;}
       else {}
     );
 

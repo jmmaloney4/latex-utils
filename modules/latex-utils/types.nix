@@ -7,7 +7,7 @@
       (lib.types.listOf lib.types.package))
     (lib.types.functionTo (lib.types.listOf lib.types.package));
 
-  # Document type definition
+  # LaTeX document type definition
   docType = lib.types.submodule {
     options = {
       name = lib.mkOption {
@@ -68,6 +68,66 @@
                        then [pkgs.texlive.pgfplots]
                        else [])
         '';
+      };
+    };
+  };
+
+  # Notebook (executed MyST) document type definition. A separate submodule from
+  # docType on purpose: a notebook cannot carry `inputFile` or
+  # `workingDirectory`, and a LaTeX document cannot carry `pythonPackages`.
+  notebookType = lib.types.submodule {
+    options = {
+      name = lib.mkOption {
+        type = lib.types.str;
+        description = ''
+          Name of the output PDF/package. `.pdf` is optional; the package
+          attribute is the name without `.pdf`, as for LaTeX documents.
+        '';
+        example = "homework-solutions.pdf";
+      };
+
+      src = lib.mkOption {
+        type = lib.types.path;
+        description = ''
+          A single MyST notebook: a `.md` file in Jupytext's `md:myst` format
+          (YAML front matter naming a kernel, code in `{code-cell}` fences).
+          A path that does not end in `.md` is refused at evaluation time.
+        '';
+        example = lib.literalExpression "./homework-solutions.md";
+      };
+
+      pythonPackages = lib.mkOption {
+        type = lib.types.functionTo (lib.types.listOf lib.types.package);
+        default = ps: [ps.numpy ps.scipy ps.matplotlib ps.pandas];
+        defaultText = lib.literalExpression "ps: [ps.numpy ps.scipy ps.matplotlib ps.pandas]";
+        description = ''
+          Libraries the notebook imports, picked from `pkgs.python3Packages`.
+          jupytext, nbconvert, ipykernel and matplotlib-inline are always added.
+        '';
+        example = lib.literalExpression "ps: [ps.numpy ps.sympy]";
+      };
+
+      hideInputTags = lib.mkOption {
+        type = lib.types.listOf lib.types.str;
+        default = ["hide-input"];
+        description = "Cell tags whose source is dropped from the PDF while their output is kept.";
+      };
+
+      extraTexPackages = lib.mkOption {
+        type =
+          lib.types.either
+          (lib.types.either
+            (lib.types.listOf lib.types.str)
+            (lib.types.listOf lib.types.package))
+          (lib.types.functionTo (lib.types.listOf lib.types.package));
+        default = [];
+        description = ''
+          Extra TeX Live packages for this notebook, on top of the nbconvert
+          slice. Same formats as `documents.*.extraTexPackages`, and merged with
+          module-level `latex-utils.extraTexPackages` the same way (the
+          notebook's own entries win).
+        '';
+        example = lib.literalExpression ''["mathtools"]'';
       };
     };
   };
