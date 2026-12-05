@@ -9,6 +9,9 @@ permissions:
   contents: read
   id-token: write
   packages: write
+  # sector7 nix.yml's warm-gate reads the base commit's status; a called workflow
+  # cannot be granted more than its caller, so the run fails at startup without it.
+  statuses: read
 jobs:
   nix:
     uses: jmmaloney4/sector7/.github/workflows/nix.yml@58b958514aefe1a918d0c7560b6f1ea4aba673a9 # main
