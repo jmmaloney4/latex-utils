@@ -92,13 +92,16 @@
           # the sandboxed nix-unit run overrides the whole lock graph and fetches
           # nothing (#4). Derived from flakeInputs, so a lock bump needs no edit
           # here: a hand-written list missed transitive ones such as
-          # jackpkgs/lean4-nix/flake-parts/nixpkgs-lib.
+          # jackpkgs/lean4-nix/flake-parts/nixpkgs-lib. Non-flake inputs are
+          # skipped: they cannot be passed as flake overrides.
           inputs = let
             closure = prefix: ins:
               lib.concatMapAttrs (name: input:
                 {"${prefix}${name}" = input;}
-                // lib.optionalAttrs (input ? inputs) (closure "${prefix}${name}/" input.inputs))
-              ins;
+                // closure "${prefix}${name}/" input.inputs)
+              # Only flakes can be overridden as flakes; a `file` or `flake = false`
+              # input (e.g. determinate-nixd binaries) is not a directory flake.
+              (lib.filterAttrs (_: input: (input._type or null) == "flake") ins);
           in
             closure "" (removeAttrs flakeInputs ["self"])
             // {latex-utils = flakeInputs.self;};
