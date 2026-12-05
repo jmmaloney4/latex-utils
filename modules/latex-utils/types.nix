@@ -1,4 +1,4 @@
-{lib}: {
+{lib}: rec {
   # Define custom types for extraTexPackages
   extraTexPackagesType =
     lib.types.either
@@ -114,12 +114,9 @@
       };
 
       extraTexPackages = lib.mkOption {
-        type =
-          lib.types.either
-          (lib.types.either
-            (lib.types.listOf lib.types.str)
-            (lib.types.listOf lib.types.package))
-          (lib.types.functionTo (lib.types.listOf lib.types.package));
+        # Same type as the module-level option (Decision 1: same type and
+        # normalization as for LaTeX documents).
+        type = extraTexPackagesType;
         default = [];
         description = ''
           Extra TeX Live packages for this notebook, on top of the nbconvert

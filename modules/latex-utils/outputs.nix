@@ -3,12 +3,12 @@
   lib,
   pkgs,
   documents,
-  notebooks ? [],
+  notebooks,
   enableVSCode,
   flakeCheck,
   # Document processing outputs
   mkDoc,
-  mkNotebook ? null,
+  mkNotebook,
   # TeX environment outputs
   unifiedPackages,
   unifiedTexShell,
@@ -47,7 +47,8 @@
 
   # Illegal states are refused here, once, over the combined list. They can
   # not be spelled in the option types (a notebook has no `inputFile`), but
-  # these two can only be seen across entries or in the value of `src`.
+  # these can only be seen across entries, against the module's own package
+  # names, or in the value of `src`.
   collisionProblems = let
     byPackage = lib.groupBy (e: e.packageName) allEntries;
     colliding = lib.filterAttrs (_: es: builtins.length es > 1) byPackage;
@@ -57,13 +58,25 @@
     )
     colliding;
 
+  # Package names the module itself defines. A document with one of these names
+  # would be silently shadowed by the `//` merge in `packages` below.
+  reservedNames =
+    builtins.attrNames (unifiedPackages // vscodeIntegration)
+    ++ ["documents" "default"];
+
+  reservedProblems =
+    map (
+      e: "'${e.name}' (latex-utils.${e.kind}) maps to the package name '${e.packageName}', which latex-utils reserves for its own package (reserved: ${lib.concatStringsSep ", " reservedNames}); rename it"
+    )
+    (builtins.filter (e: builtins.elem e.packageName reservedNames) allEntries);
+
   notebookSrcProblems =
     map (
-      nb: "latex-utils.notebooks entry '${nb.name}' has src '${toString nb.src}', which is not a .md file; notebooks must be MyST markdown (.md)"
+      nb: "latex-utils.notebooks entry '${nb.name}' has src '${toString nb.src}', which is not a .md file; notebooks must be MyST markdown, and the path (or store-path name, for builtins.path / writeText) must end in .md"
     )
     (builtins.filter (nb: !(lib.hasSuffix ".md" (toString nb.src))) notebooks);
 
-  problems = collisionProblems ++ notebookSrcProblems;
+  problems = collisionProblems ++ reservedProblems ++ notebookSrcProblems;
 
   entries =
     if problems == []

@@ -2,7 +2,7 @@
   pkgs,
   lib,
   documents,
-  notebooks ? [],
+  notebooks,
   moduleExtraTexPackages,
   engine ? "lualatex",
 }: let
@@ -112,11 +112,13 @@
 
   # For the unified environment, also ensure module-level packages are included
   # (in case there are no documents)
+  # Rightmost wins: the stock nbconvert slice comes first so that any
+  # consumer-supplied extra with the same key overrides it, as everywhere else.
   unifiedAdditionalPackages =
-    moduleExtraPackagesNormalized
+    nbconvertSlice
+    // moduleExtraPackagesNormalized
     // allDiscoveredPackages
     // allExtraPackagesAttrs
-    // nbconvertSlice
     // allNotebookExtraPackagesAttrs;
 in {
   inherit

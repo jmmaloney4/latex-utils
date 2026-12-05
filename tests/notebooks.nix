@@ -215,6 +215,18 @@ in {
     expected = false;
   };
 
+  # A name the module uses for its own package would otherwise be silently
+  # shadowed by the `//` merge in `packages`.
+  testNotebookNamedAfterReservedPackageRefused = {
+    expr = refused {notebooks = [(nb "texlive")];};
+    expected = true;
+  };
+
+  testDocumentNamedAfterReservedPackageRefused = {
+    expr = refused {documents = [(doc "documents.pdf")];};
+    expected = true;
+  };
+
   testNonMarkdownNotebookSrcRefused = {
     expr = refused {notebooks = [((nb "x.pdf") // {src = ./notebooks.nix;})];};
     expected = true;

@@ -97,8 +97,10 @@ in
       finalizePdf.nativeBuildInputs
       ++ [python texEnv pkgs.pandoc];
 
-    # The notebook is the whole source; there is nothing to unpack.
+    # The notebook is the whole source; there is nothing to unpack. $out is a
+    # single PDF file, so there is nothing for fixupPhase to patch either.
     dontUnpack = true;
+    dontFixup = true;
 
     # matplotlib-inline renders figures without a display.
     MPLBACKEND = "module://matplotlib_inline.backend_inline";

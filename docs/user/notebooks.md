@@ -76,14 +76,18 @@ Notebooks and LaTeX documents share one package namespace and one output
 contract:
 
 - `packages.<name>`: the PDF file, with a deterministic trailer `/ID`.
-- `packages.documents`: the aggregate copies every document, of either kind,
-  to `$out/<name>.pdf`.
+- `packages.documents`: the aggregate copies every notebook to
+  `$out/<name>.pdf`, and every LaTeX document under its declared `name`
+  (unchanged from before notebooks existed).
 - `packages.default`: the first of `documents ++ notebooks`, so LaTeX documents
   keep their `default` when notebooks are added.
 
 Two entries of any kind that map to the same package name are refused at
 evaluation time with a message naming both. This is also true for two LaTeX
-documents, which used to silently keep the last one.
+documents, which used to silently keep the last one. So is a document of
+either kind named after a package latex-utils defines itself (`texlive`,
+`latexmk`, `latexindent`, `documents`, `default`, …), which used to be
+silently shadowed.
 
 ## TeX Live for notebooks
 
@@ -91,8 +95,8 @@ nbconvert's LaTeX template loads packages beyond `scheme-basic`, and its PDF
 exporter runs `xelatex` by name. latex-utils owns that list
 (`lib/nbconvertTexPackages.nix`), so you do not.
 
-- Each notebook builds in its own env: `scheme-basic` + the latex-utils base set
-  - the nbconvert slice + your `extraTexPackages`.
+- Each notebook builds in its own env: `scheme-basic`, the latex-utils base
+  set, the nbconvert slice, and your `extraTexPackages` (which win on overlap).
 - The engine is always `xelatex`. It does not follow `latex-utils.latexmk.engine`,
   which configures latexmk for LaTeX documents and the dev shell.
 - The unified env (`packages.texlive`, the dev shells) gains the nbconvert slice
@@ -101,7 +105,8 @@ exporter runs `xelatex` by name. latex-utils owns that list
 latex-utils ships a thin nbconvert template (`lib/nbconvert-template/latex-utils`)
 that extends nbconvert's `latex` template. It defines the `none` counter that
 pandoc's LaTeX writer needs for a table with no caption, so notebooks no longer
-need `\newcounter{none}`.
+need `\newcounter{none}`. Remove it from any notebook that has it: a second
+definition fails the build with `Command \c@none already defined`.
 
 ## Without flake-parts
 
