@@ -11,6 +11,7 @@
   documentProcessing = import ../modules/latex-utils/document-processing.nix {
     inherit pkgs lib documents moduleExtraTexPackages;
     inherit engine;
+    notebooks = [];
   };
 
   texEnvironment = import ../modules/latex-utils/tex-environment.nix {
