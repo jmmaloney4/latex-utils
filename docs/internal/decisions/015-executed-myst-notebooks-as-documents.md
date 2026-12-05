@@ -1,7 +1,7 @@
 # ADR 015: Executed MyST Notebooks as Documents
 
 *Date:* 2026-12-05
-*Status:* proposed
+*Status:* accepted
 
 ## Context
 
