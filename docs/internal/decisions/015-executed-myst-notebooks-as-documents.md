@@ -87,8 +87,9 @@ for both kinds.
 2. **A new builder, `lib/mkMystPdfDocument.nix`**, alongside
    `mkLatexPdfDocument.nix`. It is exported from `lib` for flake-less use. It
    runs garden's proven pipeline: `jupytext --from md:myst --to ipynb --execute`, then `jupyter-nbconvert --to pdf` with
-   `TagRemovePreprocessor`. It uses `MPLBACKEND` = matplotlib-inline and a
-   writable `HOME`.
+   `TagRemovePreprocessor`. It sets
+   `MPLBACKEND=module://matplotlib_inline.backend_inline` and a writable
+   `HOME`.
 
 3. **latex-utils owns the nbconvert slice.** It becomes a named constant,
    `lib/nbconvertTexPackages.nix`, with the list and its provenance comment
