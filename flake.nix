@@ -88,11 +88,23 @@
         };
         documentation.mkdocs-root = ./.;
         nix-unit = {
-          allowNetwork = true;
-          inputs = {
-            inherit (flakeInputs) nixpkgs flake-parts;
-            latex-utils = flakeInputs.self;
-          };
+          # Every flake input, and every input of an input as "parent/child", so
+          # the sandboxed nix-unit run overrides the whole lock graph and fetches
+          # nothing (#4). Derived from flakeInputs, so a lock bump needs no edit
+          # here: a hand-written list missed transitive ones such as
+          # jackpkgs/lean4-nix/flake-parts/nixpkgs-lib. Non-flake inputs are
+          # skipped: they cannot be passed as flake overrides.
+          inputs = let
+            closure = prefix: ins:
+              lib.concatMapAttrs (name: input:
+                {"${prefix}${name}" = input;}
+                // closure "${prefix}${name}/" input.inputs)
+              # Only flakes can be overridden as flakes; a `file` or `flake = false`
+              # input (e.g. determinate-nixd binaries) is not a directory flake.
+              (lib.filterAttrs (_: input: (input._type or null) == "flake") ins);
+          in
+            closure "" (removeAttrs flakeInputs ["self"])
+            // {latex-utils = flakeInputs.self;};
           tests = let
             # Shared flake-parts fixtures for the integration tests: built once
             # here and handed to every test that needs a flake, so the module
