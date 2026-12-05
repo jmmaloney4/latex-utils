@@ -427,7 +427,8 @@ latex-utils.documents = [
 
 During per-system document processing these paths are scanned for package
 discovery, and at build time the declared roots plus nested directories that
-contain discovered LaTeX-related files are added to `TEXINPUTS`, so shared
+contain discovered LaTeX-related files are added to `TEXINPUTS` (and to
+`BIBINPUTS`/`BSTINPUTS`, so bibtex and biber find shared `.bib`/`.bst` files), so shared
 files like `templates/cavinslegal.cls` can be resolved with
 `\documentclass{cavinslegal}` without copying them into each document
 directory.

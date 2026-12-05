@@ -212,11 +212,17 @@ in
         export TEXMFCACHE="$XDG_CACHE_HOME/texmf-var"
         export TEXMFCONFIG="$XDG_CACHE_HOME/texmf-config"
         export TEXMFHOME="$XDG_CACHE_HOME/texmf-home"
-        if [ -n "''${TEXINPUTS:-}" ]; then
-          export TEXINPUTS="${texInputsValue}:$TEXINPUTS"
-        else
-          export TEXINPUTS="${texInputsValue}:"
-        fi
+        # The shared roots go on every kpathsea search path a document build
+        # resolves through: TEXINPUTS for .tex/.cls/.sty, BIBINPUTS for .bib
+        # databases (bibtex, and biber via kpsewhich), BSTINPUTS for .bst
+        # styles. The trailing ":" keeps the TeX Live defaults.
+        for kpseVar in TEXINPUTS BIBINPUTS BSTINPUTS; do
+          if [ -n "''${!kpseVar:-}" ]; then
+            export "$kpseVar=${texInputsValue}:''${!kpseVar}"
+          else
+            export "$kpseVar=${texInputsValue}:"
+          fi
+        done
         export FONTCONFIG_CACHE_DIR="${fontconfigCache}/fontconfig"
         export FONTCONFIG_FILE="${pkgs.fontconfig.out}/etc/fonts/fonts.conf"
 

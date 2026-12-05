@@ -101,13 +101,20 @@ in {
     expected = true;
   };
 
+  # bibtex/biber resolve .bib through BIBINPUTS and .bst through BSTINPUTS,
+  # not TEXINPUTS, so shared bibliographies need the roots there too.
+  testSharedSourcesReachBibAndBstSearchPaths = {
+    expr = builtins.all (var: lib.hasInfix var commonSourcesDrv.buildPhase) ["TEXINPUTS" "BIBINPUTS" "BSTINPUTS"];
+    expected = true;
+  };
+
   testDocumentAdditionalSourcesPrecedeCommonSources = {
     expr = let
       buildPhaseParts = lib.splitString (builtins.unsafeDiscardStringContext "${documentOverrideSrc}") precedenceDrv.buildPhase;
       shared = builtins.unsafeDiscardStringContext "${sharedTemplateSrc}";
     in
       # The override root appears several times (its root and subdirectories,
-      # in both TEXINPUTS branches), so check that the shared template is absent
+      # in both branches of the kpathsea export loop), so check that the shared template is absent
       # before the first occurrence and present after it.
       builtins.length buildPhaseParts
       > 1
