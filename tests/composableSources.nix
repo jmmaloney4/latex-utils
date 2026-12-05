@@ -23,6 +23,12 @@
     \LoadClass{article}
   '';
 
+  # A shared bibliography whose only file sits in a nested directory with no
+  # .tex/.cls beside it: that directory must still reach the kpathsea paths.
+  sharedBibliographySrc = pkgs.writeTextDir "bibliography/refs/shared.bib" ''
+    @misc{shared, title = {Shared entry}}
+  '';
+
   mkProcessing = {
     documents,
     moduleCommonAdditionalSources ? [],
@@ -66,6 +72,12 @@
     moduleCommonAdditionalSources = [sharedTemplateSrc];
   };
 
+  nestedBibliographyProcessing = mkProcessing {
+    documents = [docWithCommonSources];
+    moduleCommonAdditionalSources = [sharedBibliographySrc];
+  };
+  nestedBibliographyDrv = nestedBibliographyProcessing.mkDoc docWithCommonSources;
+
   additionalSourcesDoc = builtins.head additionalSourcesProcessing.processedDocuments;
   additionalSourcesDrv = additionalSourcesProcessing.mkDoc docWithAdditionalSources;
   commonSourcesDoc = builtins.head commonSourcesProcessing.processedDocuments;
@@ -105,6 +117,14 @@ in {
   # not TEXINPUTS, so shared bibliographies need the roots there too.
   testSharedSourcesReachBibAndBstSearchPaths = {
     expr = builtins.all (var: lib.hasInfix var commonSourcesDrv.buildPhase) ["TEXINPUTS" "BIBINPUTS" "BSTINPUTS"];
+    expected = true;
+  };
+
+  testNestedBibliographyOnlyDirectoryIsSearched = {
+    expr =
+      lib.hasInfix
+      (builtins.unsafeDiscardStringContext "${sharedBibliographySrc}/bibliography/refs")
+      nestedBibliographyDrv.buildPhase;
     expected = true;
   };
 

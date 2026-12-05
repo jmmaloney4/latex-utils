@@ -51,6 +51,13 @@
             files = findLatexFiles {
               basePath = rootPath;
             };
+            # Search-path only, never scanned for packages: styles, bibliography
+            # databases and bibliography styles can sit in directories that hold
+            # no .tex/.cls file, and kpathsea still has to find them there.
+            resourceFiles = findLatexFiles {
+              basePath = rootPath;
+              extensions = [".sty" ".bib" ".bst"];
+            };
           })
           (map toString documentAdditionalSources))
         ++ (map
@@ -58,6 +65,13 @@
             inherit rootPath;
             files = findLatexFiles {
               basePath = rootPath;
+            };
+            # Search-path only, never scanned for packages: styles, bibliography
+            # databases and bibliography styles can sit in directories that hold
+            # no .tex/.cls file, and kpathsea still has to find them there.
+            resourceFiles = findLatexFiles {
+              basePath = rootPath;
+              extensions = [".sty" ".bib" ".bst"];
             };
           })
           (map toString commonAdditionalSources));
@@ -67,7 +81,7 @@
           (entry:
             [entry.rootPath]
             ++ builtins.concatLists (
-              map (filePath: collectAncestorDirectories entry.rootPath (builtins.dirOf filePath)) entry.files
+              map (filePath: collectAncestorDirectories entry.rootPath (builtins.dirOf filePath)) (entry.files ++ entry.resourceFiles)
             ))
           additionalSourceFilesByRoot
         )
