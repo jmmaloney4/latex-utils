@@ -227,6 +227,18 @@ in {
     expected = true;
   };
 
+  # The flake-less export (lib/default.nix) passes latex-utils' own attrset as
+  # `lib`; the builder must still evaluate (it uses nixpkgs lib from pkgs).
+  testFlakeLessLibExportEvaluates = {
+    expr =
+      ((import ../lib {inherit pkgs;}).mkMystPdfDocument {
+        name = "flake-less";
+        src = ./fixtures/notebook/fixture.md;
+      })
+      .name;
+    expected = "flake-less.pdf";
+  };
+
   testNonMarkdownNotebookSrcRefused = {
     expr = refused {notebooks = [((nb "x.pdf") // {src = ./notebooks.nix;})];};
     expected = true;
