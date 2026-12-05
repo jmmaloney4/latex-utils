@@ -169,7 +169,10 @@ let
   public = import ../lib/default.nix { inherit pkgs; };
 in
   nixUnitLib.coverage.addCoverage public {
-    findLatexPackages.testExposed = builtins.isFunction public.findLatexPackages;
+    findLatexPackages.testExposed = {
+      expr = builtins.isFunction public.findLatexPackages;
+      expected = true;
+    };
   }
 ```
 
