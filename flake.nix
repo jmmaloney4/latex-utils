@@ -15,10 +15,9 @@
     mkdocs-flake = {
       url = "github:applicative-systems/mkdocs-flake";
       # Follow the fleet nixpkgs pin (#83) so mkdocs-flake does not drag a
-      # second, stale nixpkgs (and a second treefmt-nix/nixpkgs pair) into the
-      # lock. jackpkgs exposes its treefmt-nix input as `treefmt`.
+      # second, stale nixpkgs into the lock. (mkdocs-flake no longer has a
+      # treefmt-nix input, so there is nothing else to follow; #98.)
       inputs.nixpkgs.follows = "nixpkgs";
-      inputs.treefmt-nix.follows = "jackpkgs/treefmt";
     };
   };
 
