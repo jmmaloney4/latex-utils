@@ -460,7 +460,9 @@ and bibtex or biber resolve a shared `.bib` in any subdirectory, without copying
 either into each document directory. The roots are also scanned for package
 discovery. A root must be a Nix path (`./templates`) or a derivation. A plain
 string such as `"/home/me/templates"` is refused at evaluation, because a
-sandboxed build could not see it.
+sandboxed build could not see it. Package discovery reads a derivation root at
+evaluation time, which is import-from-derivation, just as for a derivation
+`src`. Prefer path roots where `allow-import-from-derivation` is off.
 
 Document-specific `additionalSources` are searched before
 `commonAdditionalSources`, so a document can override a shared class, style, or
