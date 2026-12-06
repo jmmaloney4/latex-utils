@@ -57,11 +57,12 @@ ______________________________________________________________________
 
 ### 4.1 Flake Module Options
 
-| Option                             | Type                   | Purpose                                                                                     |
-| ---------------------------------- | ---------------------- | ------------------------------------------------------------------------------------------- |
-| **`latex-utils.documents`**        | list of submodules     | Declare each PDF to build; fields: `name`, `src`, `inputFile`, `extraTexPackages`, etc.     |
-| **`latex-utils.extraTexPackages`** | homogeneous list \| fn | Global TeX pkgs for *all* docs. Accepts strings, derivations or a function `discovered: …`. |
-| **`latex-utils.latexmk.engine`**   | enum                   | Default engine for CLI, VS Code settings and recipes (`lualatex`/`xelatex`/`pdflatex`).     |
+| Option                             | Type                   | Purpose                                                                                                                       |
+| ---------------------------------- | ---------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| **`latex-utils.documents`**        | list of submodules     | Declare each PDF to build; fields: `name`, `src`, `inputFile`, `extraTexPackages`, etc.                                       |
+| **`latex-utils.notebooks`**        | list of submodules     | Executed MyST notebooks built to PDF (ADR 015); fields: `name`, `src`, `pythonPackages`, `hideInputTags`, `extraTexPackages`. |
+| **`latex-utils.extraTexPackages`** | homogeneous list \| fn | Global TeX pkgs for *all* docs. Accepts strings, derivations or a function `discovered: …`.                                   |
+| **`latex-utils.latexmk.engine`**   | enum                   | Default engine for CLI, VS Code settings and recipes (`lualatex`/`xelatex`/`pdflatex`).                                       |
 
 > **Edge‑case:** lists must be homogeneous—mixing strings and derivations triggers a validation error.
 
@@ -71,23 +72,25 @@ ______________________________________________________________________
 - `findLatexPackages(fileContents)` – regex parse of `\usepackage` lines.
 - `normalizeExtraTexPackages(extra, discovered)` – converts multiple input shapes to an attr‑set compatible with `texlive.combine`.
 - `mkLatexPdfDocument{…}` – parametric builder that wraps `latexmk`, handles font‑cache, and outputs a derivation.
+- `mkMystPdfDocument{…}` – builds an executed MyST notebook with `jupytext --execute` + `nbconvert --to pdf` (xelatex, own TeX env: base set + `nbconvertTexPackages.nix`, thin template in `lib/nbconvert-template/`).
+- `finalizePdf` – the shared end of both builders: single PDF file at `$out`, deterministic trailer `/ID`.
 - `mkFontconfigCache(pkgs, fonts)` – shared font‑cache derivation.
 
 All functions are pure Nix and live under `lib/`.
 
 ### 4.3 CLI / Flake Outputs
 
-| Output                        | Description                                                      |
-| ----------------------------- | ---------------------------------------------------------------- |
-| `packages.<doc>`              | One package per document (`paper`, `slides`, …).                 |
-| `packages.texlive`            | Combined TeX Live env with *all* pkgs.                           |
-| `packages.latexmk`            | `latexmk` wrapper bound to the unified env with shared defaults. |
-| `packages.latexindent`        | `latexindent` wrapper bound to the unified environment           |
-| `packages.vscodeSettings`     | VS Code settings JSON aligned to engine, recipes, and wrapper    |
-| `devShells.full`              | Turn-key VS Code shell (enabled by `enableVSCode`)               |
-| `build.unifiedTexShell`       | Composable shell fragment (unified TeX, no VS Code integration)  |
-| `build.vscodeSettingsShell`   | Composable shell fragment (links VS Code settings.json)          |
-| `apps.vscode-settings-custom` | Generate customised VS Code settings via CLI.                    |
+| Output                        | Description                                                                                      |
+| ----------------------------- | ------------------------------------------------------------------------------------------------ |
+| `packages.<doc>`              | One package per document or notebook (`paper`, `slides`, …); names are unique across both kinds. |
+| `packages.texlive`            | Combined TeX Live env with *all* pkgs.                                                           |
+| `packages.latexmk`            | `latexmk` wrapper bound to the unified env with shared defaults.                                 |
+| `packages.latexindent`        | `latexindent` wrapper bound to the unified environment                                           |
+| `packages.vscodeSettings`     | VS Code settings JSON aligned to engine, recipes, and wrapper                                    |
+| `devShells.full`              | Turn-key VS Code shell (enabled by `enableVSCode`)                                               |
+| `build.unifiedTexShell`       | Composable shell fragment (unified TeX, no VS Code integration)                                  |
+| `build.vscodeSettingsShell`   | Composable shell fragment (links VS Code settings.json)                                          |
+| `apps.vscode-settings-custom` | Generate customised VS Code settings via CLI.                                                    |
 
 ______________________________________________________________________
 

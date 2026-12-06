@@ -1,0 +1,17 @@
+((=- latex-utils nbconvert template: nbconvert's `latex` template plus the
+fixes it is missing for pandoc's current output. Selected with
+`--template latex-utils` and
+`--TemplateExporter.extra_template_basedirs=<dir containing this directory>`.
+Add a fix here only for something nbconvert's template lacks; do not restyle. -=))
+
+((* extends 'latex/index.tex.j2' *))
+
+((*- block definitions -*))
+((( super() )))
+
+    % pandoc emits \def\LTcaptype{none} around a longtable with no caption;
+    % nbconvert 7.17.1 defines no `none` counter ("No counter 'none' defined").
+    \makeatletter
+    \@ifundefined{c@none}{\newcounter{none}}{}
+    \makeatother
+((*- endblock definitions -*))

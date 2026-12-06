@@ -17,24 +17,12 @@
   # produce conflicting derivations in withPackages).
   texlivePackagesList = let
     # Base scheme + minimal toolchain for LaTeX document building
-    basePackages = {
-      inherit
-        (pkgs.texlive)
-        latex-bin
-        latexmk
-        latexindent
-        biblatex
-        biber
-        csquotes
-        luaotfload
-        fontspec
-        lm
-        cm
-        ec
-        tex-gyre
-        ;
-      scheme = pkgs.texlive.scheme-basic;
-    };
+    basePackages =
+      (import ../../lib/baseTexPackages.nix {inherit pkgs;})
+      // {
+        inherit (pkgs.texlive) latexindent;
+        scheme = pkgs.texlive.scheme-basic;
+      };
     # unifiedAdditionalPackages overrides base packages for overlapping keys
     allPackages = basePackages // unifiedAdditionalPackages;
   in
