@@ -288,6 +288,27 @@ in {
     expected = true;
   };
 
+  # nixpkgs' types.path is pathWith { absolute = true; }: it accepts any
+  # string-like value whose string form is absolute, which includes a
+  # derivation (its outPath). This test pins that, so generated or fetched
+  # shared roots stay usable through the module options.
+  testDocumentAdditionalSourcesAcceptDerivation = {
+    expr = let
+      root = pkgs.writeTextDir "generated-templates/generated.cls" "";
+      evaluated = evalLatexUtils {
+        latex-utils.documents = [
+          {
+            name = "mydoc.pdf";
+            src = ./..;
+            additionalSources = [root];
+          }
+        ];
+      };
+    in
+      map toString (builtins.head evaluated.config.latex-utils.documents).additionalSources == [(toString root)];
+    expected = true;
+  };
+
   testModuleCommonAdditionalSourcesStructure = {
     expr =
       (evalLatexUtils {
