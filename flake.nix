@@ -158,6 +158,9 @@
             // (import ./tests/vscodeSettingsContent.nix {inherit pkgs lib;})
             // (import ./tests/normalizeErrorPaths.nix {inherit pkgs lib;});
         };
+        checks.composable-sources-e2e = import ./tests/composableSourcesE2e.nix {
+          inherit pkgs lib;
+        };
         checks.deterministic-pdf-id = import ./tests/deterministicPdfId.nix {
           inherit pkgs lib;
         };

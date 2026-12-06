@@ -1,0 +1,10 @@
+% End-to-end fixture for composable shared sources (#25, #97). The class and
+% the bibliography live in ../shared, nested below its root, and are not in
+% this document's src. The build only succeeds when kpathsea can find both
+% inside the sandbox.
+\documentclass{sharedclass}
+\begin{document}
+\sharedclassmarker{} cites \cite{luShared}.
+\bibliographystyle{plain}
+\bibliography{shared}
+\end{document}
