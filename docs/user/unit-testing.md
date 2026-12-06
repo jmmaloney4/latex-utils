@@ -160,6 +160,24 @@ in {
 - For tests that should only run on Linux (not Darwin), use a conditional on `pkgs.stdenv.hostPlatform.isDarwin`.
 - If you need to test a function that expects a flake-parts context, always go through the test harness flake outputs using the helper.
 
+### 5. **Coverage for Public Interfaces**
+
+Use `nix-unit`'s coverage helper to assert that each public attribute has a corresponding test namespace:
+
+```nix
+let
+  public = import ../lib/default.nix { inherit pkgs; };
+in
+  nixUnitLib.coverage.addCoverage public {
+    findLatexPackages.testExposed = {
+      expr = builtins.isFunction public.findLatexPackages;
+      expected = true;
+    };
+  }
+```
+
+This appends a `coverage` test group (for example, `coverage.testFindLatexPackages`) and fails when a public attribute is missing from your test suite.
+
 ## Running Tests
 
 Run all tests with:
