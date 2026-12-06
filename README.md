@@ -11,6 +11,7 @@ ______________________________________________________________________
 - [Composable Development Environments](#composable-development-environments)
 - [Automatic Package Discovery](#automatic-package-discovery)
 - [Module-Level Extra Packages](#module-level-extra-packages)
+- [Executed MyST Notebooks](#executed-myst-notebooks)
 - [Usage Details](#usage-details)
 - [Unified TeX Live Environment for IDE Integration](#unified-tex-live-environment-for-ide-integration)
 - [Font Loading and Fontconfig Caching](#font-loading-and-fontconfig-caching)
@@ -379,6 +380,31 @@ Common use cases include group templates, course materials, and large projects.
 
 - Document-level packages override module-level packages if necessary.
 - The unified environment includes all packages from all levels.
+
+______________________________________________________________________
+
+## Executed MyST Notebooks
+
+A MyST notebook (`.md` with `{code-cell}` fences) can be a document too. Its code
+runs at build time, so figures and numbers come from the code:
+
+```nix
+latex-utils.notebooks = [
+  {
+    name = "homework-solutions.pdf";
+    src = ./homework-solutions.md;
+    pythonPackages = ps: [ps.numpy ps.sympy ps.matplotlib];
+    # hideInputTags = ["hide-input"];  # cells whose source is dropped from the PDF
+  }
+];
+```
+
+`nix build .#homework-solutions` gives the PDF file itself. Notebooks share the
+package namespace, the `documents` aggregate and the `default` package with LaTeX
+documents (LaTeX first), and two entries with the same package name are refused at
+evaluation time. latex-utils supplies the TeX Live packages nbconvert needs and an
+nbconvert template that fixes caption-less tables. See
+[docs/user/notebooks.md](docs/user/notebooks.md).
 
 ______________________________________________________________________
 

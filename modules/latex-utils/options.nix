@@ -13,6 +13,26 @@
         description = "List of LaTeX documents to build as packages";
       };
 
+      notebooks = lib.mkOption {
+        type = lib.types.listOf types.notebookType;
+        default = [];
+        description = ''
+          List of executed MyST notebooks to build as packages. Each becomes a
+          package whose output is a PDF file, like `documents`. The two lists
+          share one package namespace: two entries (of either kind) that map to
+          the same package name are refused at evaluation time. See
+          docs/internal/decisions/015-executed-myst-notebooks-as-documents.md.
+        '';
+        example = lib.literalExpression ''
+          [
+            {
+              name = "homework-solutions.pdf";
+              src = ./homework-solutions.md;
+            }
+          ]
+        '';
+      };
+
       extraTexPackages = lib.mkOption {
         type = types.extraTexPackagesType;
         default = [];

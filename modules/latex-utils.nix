@@ -15,6 +15,7 @@
 
   # Get module-level configuration
   documents = config.latex-utils.documents;
+  notebooks = config.latex-utils.notebooks;
   moduleExtraTexPackages = config.latex-utils.extraTexPackages;
   moduleCommonAdditionalSources = config.latex-utils.commonAdditionalSources;
   enableVSCode = config.latex-utils.enableVSCode;
@@ -38,7 +39,7 @@ in {
     }: let
       # Import document processing logic
       documentProcessing = import ./latex-utils/document-processing.nix {
-        inherit pkgs lib documents moduleExtraTexPackages moduleCommonAdditionalSources;
+        inherit pkgs lib documents notebooks moduleExtraTexPackages moduleCommonAdditionalSources;
         engine = engine;
       };
 
@@ -58,9 +59,9 @@ in {
 
       # Import output assembly
       outputsModule = import ./latex-utils/outputs.nix {
-        inherit config lib pkgs documents enableVSCode flakeCheck;
+        inherit config lib pkgs documents notebooks enableVSCode flakeCheck;
         # Document processing outputs
-        inherit (documentProcessing) mkDoc;
+        inherit (documentProcessing) mkDoc mkNotebook;
         # TeX environment outputs
         inherit (texEnvironment) unifiedPackages unifiedTexShell;
         # VSCode integration outputs

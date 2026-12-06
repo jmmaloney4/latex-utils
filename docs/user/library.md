@@ -176,3 +176,38 @@ For more detailed examples, refer to the test cases:
 - See `tests/normalizeExtraTexPackages.nix` for comprehensive examples.
 
 ______________________________________________________________________
+
+______________________________________________________________________
+
+## `mkMystPdfDocument`
+
+**Summary:**
+Builds an executed MyST notebook into a PDF (see `docs/user/notebooks.md`). It runs
+`jupytext --execute`, then `jupyter nbconvert --to pdf` with `xelatex` and
+latex-utils' nbconvert template, in a TeX Live env of `scheme-basic` + the base
+set + the nbconvert slice + extras.
+
+**Arguments (attribute set):**
+
+- `name` (string): derivation name; `.pdf` is appended if absent.
+- `src` (path): a single MyST `.md` notebook.
+- `pythonPackages` (function, optional): `ps: [ ... ]` from `pkgs.python3Packages`; default
+  `ps: [ps.numpy ps.scipy ps.matplotlib ps.pandas]`.
+- `hideInputTags` (list of strings, optional): default `["hide-input"]`.
+- `extraTexPackages` (list or function, optional): same formats as `mkLatexPdfDocument`.
+
+**Return:**
+
+- A derivation whose `$out` is the PDF file.
+
+______________________________________________________________________
+
+## `finalizePdf`
+
+**Summary:**
+The shared end of every document build: `finalizePdf.script {input = "x.pdf";}` is
+shell text that rewrites the PDF's trailer `/ID` to a content-derived value and
+moves the result to `$out`, so `$out` is a single regular PDF file and builds are
+reproducible. `finalizePdf.nativeBuildInputs` lists the tools it needs. Both
+`mkLatexPdfDocument` and `mkMystPdfDocument` end in it. It is a file under `lib/`
+rather than an export of the lib set.

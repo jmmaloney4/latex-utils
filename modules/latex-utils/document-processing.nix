@@ -2,6 +2,7 @@
   pkgs,
   lib,
   documents,
+  notebooks,
   moduleExtraTexPackages,
   moduleCommonAdditionalSources ? [],
   engine ? "lualatex",
@@ -168,13 +169,48 @@
     ) {}
     processedDocuments;
 
+  # Notebooks: no source scanning (their TeX comes from nbconvert's template,
+  # not from \usepackage lines), so extras are module-level merged with
+  # notebook-level, notebook wins.
+  notebookExtraPackages = nb:
+    moduleExtraPackagesNormalized
+    // lib.addErrorContext "while normalizing extraTexPackages for notebook ${nb.name}" (
+      normalizeHelpers.normalizeExtraTexPackages {
+        extraTexPackages = nb.extraTexPackages;
+        discoveredPackages = {};
+      }
+    );
+
+  processedNotebooks =
+    map (nb: {
+      inherit nb;
+      extraNormalized = notebookExtraPackages nb;
+    })
+    notebooks;
+
+  allNotebookExtraPackagesAttrs =
+    lib.lists.foldl (acc: p: acc // p.extraNormalized) {} processedNotebooks;
+
+  # The nbconvert slice reaches the unified env only when a notebook is
+  # declared, so consumers with no notebooks see no change.
+  nbconvertSlice =
+    lib.optionalAttrs (notebooks != [])
+    (import ../../lib/nbconvertTexPackages.nix {inherit pkgs;});
+
   # For the unified environment, also ensure module-level packages are included
   # (in case there are no documents)
+  # Rightmost wins: the stock nbconvert slice comes first so that any
+  # consumer-supplied extra with the same key overrides it, as everywhere else.
   unifiedAdditionalPackages =
-    moduleExtraPackagesNormalized // allDiscoveredPackages // allExtraPackagesAttrs;
+    nbconvertSlice
+    // moduleExtraPackagesNormalized
+    // allDiscoveredPackages
+    // allExtraPackagesAttrs
+    // allNotebookExtraPackagesAttrs;
 in {
   inherit
     processedDocuments
+    processedNotebooks
     allDiscoveredPackages
     allExtraPackagesAttrs
     unifiedAdditionalPackages
@@ -202,4 +238,11 @@ in {
         engine = engine;
         # Don't pass extraTexPackages - let mkLatexPdfDocument use the raw one if needed
       });
+
+  # Helper function to create notebook packages
+  mkNotebook = nb:
+    (import ../../lib/mkMystPdfDocument.nix {inherit pkgs lib;}) {
+      inherit (nb) name src pythonPackages hideInputTags;
+      _preNormalizedExtraPackages = notebookExtraPackages nb;
+    };
 }
