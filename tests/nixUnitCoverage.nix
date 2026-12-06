@@ -34,6 +34,13 @@ in
       };
     };
 
+    mkMystPdfDocument = {
+      testExposed = {
+        expr = builtins.isFunction latexLib.mkMystPdfDocument;
+        expected = true;
+      };
+    };
+
     mkLatexDocument = {
       testExposed = {
         expr = builtins.isFunction latexLib.mkLatexDocument;
