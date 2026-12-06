@@ -9,11 +9,13 @@ permissions:
   contents: read
 jobs:
   add-to-project:
-    # Off until a project-write credential exists (GitHub App auth,
-    # jmmaloney4/sector7#165). The reusable workflow declares `github-token`
-    # as a required secret; omitting it made every run a startup_failure.
-    # To enable: add the PROJECT_PAT secret (or the App token once #165 lands)
-    # and set the repo variable ADD_TO_PROJECT_ENABLED=true.
+    # DISABLED: this job is skipped until jmmaloney4/sector7#165 (GitHub App
+    # auth for add-to-project) lands. That issue is what turns it on: no fleet
+    # repo holds a project-write credential today. The reusable workflow
+    # declares `github-token` as a required secret, and omitting it made every
+    # run a startup_failure. When sector7#165 lands, provide the token as
+    # PROJECT_PAT (or switch to the App token) and set the repo variable
+    # ADD_TO_PROJECT_ENABLED=true.
     if: vars.ADD_TO_PROJECT_ENABLED == 'true'
     uses: jmmaloney4/sector7/.github/workflows/add-to-project.yml@58b958514aefe1a918d0c7560b6f1ea4aba673a9 # main
     with:
