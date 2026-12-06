@@ -3,19 +3,12 @@
   lib,
   ...
 }: let
-  moduleDocSrc = pkgs.writeTextDir "generated/jack-maloney/main.tex" ''
-    \documentclass{cavinslegal}
-    \begin{document}
-    Shared template document
-    \end{document}
-  '';
-
-  sharedTemplateSrc = pkgs.writeTextDir "templates/cavinslegal.cls" ''
-    \NeedsTeXFormat{LaTeX2e}
-    \ProvidesClass{cavinslegal}[2026/09/12 Shared legal class]
-    \LoadClass{article}
-    \usepackage{xcolor}
-  '';
+  # Package discovery reads these at evaluation time, so they are checked-in
+  # paths, not writeTextDir derivations: reading a derivation's output is
+  # import-from-derivation, which the offline nix-unit sandbox (#4) cannot
+  # build. Roots that are only rendered into strings stay derivations below.
+  moduleDocSrc = ./fixtures/composable-sources-unit/doc;
+  sharedTemplateSrc = ./fixtures/composable-sources-unit/templates;
 
   documentOverrideSrc = pkgs.writeTextDir "overrides/cavinslegal.cls" ''
     \NeedsTeXFormat{LaTeX2e}

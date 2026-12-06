@@ -4,7 +4,8 @@
 # consumer flake (`src = ./documents/x; additionalSources = [./templates];`).
 # The shared class sits in a nested directory, and so does the .bib. The PDF
 # must contain the class's marker text, which proves TEXINPUTS found the .cls,
-# and the bibliography entry's title, which proves BIBINPUTS found the .bib.
+# and the bibliography entry's title, which proves BIBINPUTS found the .bib
+# (the title is brace-protected in the .bib, because the plain style lowercases titles).
 # latexmk runs with -f, so a missing citation would not fail the build on its
 # own; that is why the text is asserted. Unit tests cannot cover this: their
 # roots are derivations, whose strings always carry store context.
