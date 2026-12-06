@@ -4,6 +4,7 @@
   documents,
   notebooks,
   moduleExtraTexPackages,
+  moduleCommonAdditionalSources ? [],
   engine ? "lualatex",
 }: let
   # Import helpers
@@ -23,10 +24,18 @@
   # Process each document to get its discovered and extra packages
   processedDocuments =
     map (doc: let
-      # Get all LaTeX files for this document
-      searchPaths = findLatexFiles {
-        basePath = "${doc.src}/${doc.workingDirectory}";
+      workingDirectory = doc.workingDirectory or ".";
+      documentSearchPaths = findLatexFiles {
+        basePath = "${doc.src}/${workingDirectory}";
       };
+      # Document roots first, then module-wide ones. kpathsea takes the first
+      # match, so a document's own root can override a shared class.
+      additionalSourceRoots = (doc.additionalSources or []) ++ moduleCommonAdditionalSources;
+      # Shared roots are scanned for packages too (a shared .cls pulls in its
+      # own \RequirePackage set), in the same precedence order as the build.
+      additionalSearchPaths =
+        builtins.concatMap (root: findLatexFiles {basePath = "${root}";}) additionalSourceRoots;
+      searchPaths = lib.lists.unique (documentSearchPaths ++ additionalSearchPaths);
 
       # Extract packages from each file with better error handling
       discovered =
@@ -50,7 +59,7 @@
       # Pass discovered packages for function-type extraTexPackages
       docExtraPackagesNormalized = lib.addErrorContext "while normalizing extraTexPackages for document ${doc.name}" (
         normalizeHelpers.normalizeExtraTexPackages {
-          extraTexPackages = doc.extraTexPackages;
+          extraTexPackages = doc.extraTexPackages or [];
           discoveredPackages = discovered;
         }
       );
@@ -62,6 +71,7 @@
       inherit doc;
       discovered = discovered;
       extraNormalized = mergedExtraPackages;
+      inherit additionalSourceRoots;
     })
     documents;
 
@@ -137,12 +147,17 @@ in {
       if processedDoc != null
       then processedDoc.extraNormalized
       else {};
+    additionalSourceRoots =
+      if processedDoc != null
+      then processedDoc.additionalSourceRoots
+      else [];
   in
     (pkgs.callPackage ../../lib/mkLatexPdfDocument.nix {}) (doc
       // {
         # Pass pre-normalized packages under a different parameter name
         # to avoid double-normalization
         _preNormalizedExtraPackages = extraPackagesForDoc;
+        _additionalTexInputs = additionalSourceRoots;
         engine = engine;
         # Don't pass extraTexPackages - let mkLatexPdfDocument use the raw one if needed
       });

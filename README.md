@@ -164,12 +164,13 @@ Extend the VSCode shell:
 
 ### Configuration Options
 
-| Option                         | Type               | Default      | Description                                     |
-| ------------------------------ | ------------------ | ------------ | ----------------------------------------------- |
-| `latex-utils.enableVSCode`     | `bool`             | `true`       | Enable VSCode integration in dev shells         |
-| `latex-utils.documents`        | `list`             | `[]`         | Documents to build                              |
-| `latex-utils.extraTexPackages` | `list` or function | `[]`         | Additional packages for all documents           |
-| `latex-utils.latexmk.engine`   | `enum`             | `"lualatex"` | Default engine: `lualatex`/`xelatex`/`pdflatex` |
+| Option                                | Type               | Default      | Description                                                   |
+| ------------------------------------- | ------------------ | ------------ | ------------------------------------------------------------- |
+| `latex-utils.enableVSCode`            | `bool`             | `true`       | Enable VSCode integration in dev shells                       |
+| `latex-utils.documents`               | `list`             | `[]`         | Documents to build                                            |
+| `latex-utils.extraTexPackages`        | `list` or function | `[]`         | Additional packages for all documents                         |
+| `latex-utils.commonAdditionalSources` | `list of paths`    | `[]`         | Shared source roots added to all documents' LaTeX search path |
+| `latex-utils.latexmk.engine`          | `enum`             | `"lualatex"` | Default engine: `lualatex`/`xelatex`/`pdflatex`               |
 
 Shell fragments can be accessed from flake outputs:
 
@@ -415,12 +416,57 @@ ______________________________________________________________________
 
 ### Document Options
 
-| Option             | Type               | Default    | Description          |
-| ------------------ | ------------------ | ---------- | -------------------- |
-| `name`             | `string`           | required   | PDF and package name |
-| `src`              | `path`             | required   | Source directory     |
-| `inputFile`        | `string`           | `main.tex` | Main `.tex` file     |
-| `extraTexPackages` | `list` or function | `[]`       | Additional packages  |
+| Option              | Type               | Default    | Description                                                   |
+| ------------------- | ------------------ | ---------- | ------------------------------------------------------------- |
+| `name`              | `string`           | required   | PDF and package name                                          |
+| `src`               | `path`             | required   | Source directory                                              |
+| `workingDirectory`  | `string`           | `.`        | Build directory within `src`                                  |
+| `inputFile`         | `string`           | `main.tex` | Main `.tex` file                                              |
+| `additionalSources` | `list of paths`    | `[]`       | Extra source roots added to this document's LaTeX search path |
+| `extraTexPackages`  | `list` or function | `[]`       | Additional packages                                           |
+
+### Shared templates and composable source paths
+
+Use `latex-utils.commonAdditionalSources` to make repository-wide LaTeX assets
+available to every document, or `additionalSources` for per-document shared
+inputs.
+
+```nix
+latex-utils.commonAdditionalSources = [ ./templates ];
+
+latex-utils.documents = [
+  {
+    name = "2026-02-01_agreement-a-jack-maloney.pdf";
+    src = ./executed/2026-02-01_agreement-a/latex;
+    workingDirectory = "generated/jack-maloney";
+    inputFile = "main.tex";
+  }
+  {
+    name = "2026-01-15_agreement-b-john-smith.pdf";
+    src = ./executed/2026-01-15_agreement-b/latex;
+    workingDirectory = "generated/john-smith";
+    inputFile = "main.tex";
+    additionalSources = [ ./agreement-b-assets ];
+  }
+];
+```
+
+Each root is copied into the Nix store and becomes a dependency of the
+document's build, so it is visible inside the sandbox even when it sits outside
+the document's `src`. At build time each root goes on `TEXINPUTS`, `BIBINPUTS`
+and `BSTINPUTS` as `root//`, so kpathsea searches it and every directory below
+it. `\documentclass{cavinslegal}` then resolves `templates/cavinslegal.cls`,
+and bibtex or biber resolve a shared `.bib` in any subdirectory, without copying
+either into each document directory. The roots are also scanned for package
+discovery. A root must be a Nix path (`./templates`) or a derivation. A plain
+string such as `"/home/me/templates"` is refused at evaluation, because a
+sandboxed build could not see it. Package discovery reads a derivation root at
+evaluation time, which is import-from-derivation, just as for a derivation
+`src`. Prefer path roots where `allow-import-from-derivation` is off.
+
+Document-specific `additionalSources` are searched before
+`commonAdditionalSources`, so a document can override a shared class, style, or
+bibliography when needed.
 
 ### Enhanced extraTexPackages Support
 

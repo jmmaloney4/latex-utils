@@ -162,6 +162,9 @@
                 inherit pkgs lib system;
                 inputs = flakeInputs;
               };
+              composableSources = import ./tests/composableSources.nix {
+                inherit pkgs lib;
+              };
               notebooks = import ./tests/notebooks.nix {
                 inherit pkgs lib system fixtures;
               };
@@ -170,6 +173,9 @@
             // (import ./tests/moduleOptions.nix {inherit pkgs lib;})
             // (import ./tests/vscodeSettingsContent.nix {inherit pkgs lib;})
             // (import ./tests/normalizeErrorPaths.nix {inherit pkgs lib;});
+        };
+        checks.composable-sources-e2e = import ./tests/composableSourcesE2e.nix {
+          inherit pkgs lib;
         };
         checks.deterministic-pdf-id = import ./tests/deterministicPdfId.nix {
           inherit pkgs lib;

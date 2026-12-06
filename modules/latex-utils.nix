@@ -17,6 +17,7 @@
   documents = config.latex-utils.documents;
   notebooks = config.latex-utils.notebooks;
   moduleExtraTexPackages = config.latex-utils.extraTexPackages;
+  moduleCommonAdditionalSources = config.latex-utils.commonAdditionalSources;
   enableVSCode = config.latex-utils.enableVSCode;
   flakeCheck = config.latex-utils.flakeCheck;
   engine = config.latex-utils.latexmk.engine or "lualatex";
@@ -38,7 +39,7 @@ in {
     }: let
       # Import document processing logic
       documentProcessing = import ./latex-utils/document-processing.nix {
-        inherit pkgs lib documents notebooks moduleExtraTexPackages;
+        inherit pkgs lib documents notebooks moduleExtraTexPackages moduleCommonAdditionalSources;
         engine = engine;
       };
 
