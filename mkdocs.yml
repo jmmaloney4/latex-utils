@@ -5,6 +5,7 @@ nav:
   - Home: index.md
   - User Guide:
       - Development Shells: user/devshells.md
+      - Executed Notebooks: user/notebooks.md
       - IDE Integration: user/ide-integration.md
       - TeX Live Integration: user/texlive-integration.md
       - Library Reference: user/library.md

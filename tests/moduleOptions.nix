@@ -15,6 +15,7 @@
   }: let
     documentProcessing = import ../modules/latex-utils/document-processing.nix {
       inherit pkgs lib documents moduleExtraTexPackages engine;
+      notebooks = [];
     };
 
     texEnvironment = import ../modules/latex-utils/tex-environment.nix {
@@ -52,7 +53,9 @@
     import ../modules/latex-utils/outputs.nix {
       config = fakeConfig;
       inherit lib pkgs documents enableVSCode flakeCheck;
+      notebooks = [];
       mkDoc = fakeMkDoc;
+      mkNotebook = fakeMkDoc;
       unifiedPackages = mods.texEnvironment.unifiedPackages;
       unifiedTexShell = mods.texEnvironment.unifiedTexShell;
       vscodeIntegration = mods.vscodeIntegration.vscodeIntegration;

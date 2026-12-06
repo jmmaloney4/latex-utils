@@ -7,6 +7,7 @@
 #   harness       outputs of the `tests/flake.nix` harness flake
 #                 (no documents, VS Code integration on)
 #   withDocument  outputs of a flake that declares one document, `test.pdf`
+#   withNotebook  outputs of a flake that declares one notebook, `notebook-fixture.pdf`
 #   mkFixture     `moduleConfig: outputs` -- for a test that genuinely needs a
 #                 bespoke flake-parts configuration; every call is a fresh
 #                 `mkFlake` evaluation, so prefer one of the two shared fixtures
@@ -37,6 +38,9 @@
     \end{document}
   '';
 
+  # The notebook the notebook fixture builds (tests/notebookFixture.nix).
+  fixtureNotebook = ./fixtures/notebook/fixture.md;
+
   # Evaluate a bespoke flake-parts configuration against the resolved inputs.
   # `self.inputs` must hold resolved flake objects: the raw `self` from
   # `import ./flake.nix` carries URL-string inputs, which crash flake-parts when
@@ -63,6 +67,19 @@ in {
       {
         name = "test.pdf";
         src = minimalTexSrc;
+      }
+    ];
+  };
+
+  # One notebook, `notebook-fixture`. The check in tests/notebookFixture.nix
+  # builds its package.
+  withNotebook = mkFixture {
+    systems = [system];
+    imports = [../modules/latex-utils.nix];
+    latex-utils.notebooks = [
+      {
+        name = "notebook-fixture.pdf";
+        src = fixtureNotebook;
       }
     ];
   };
