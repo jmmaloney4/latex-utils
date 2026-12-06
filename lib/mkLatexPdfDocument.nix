@@ -31,9 +31,10 @@ Parameters (passed as an attribute set):
     - A function that takes discovered packages (attrset) and returns one of the above lists.
     - An attrset of already normalized packages (internal use).
     See `normalizeExtraTexPackages.nix` for full details on supported formats.
-  _additionalTexInputs (list of paths, optional):
-    Internally used by the module to add shared source directories to TEXINPUTS
-    without requiring a custom buildPhase override.
+  _additionalTexInputs (list of paths or derivations, optional):
+    Internally used by the module to add shared source roots (searched
+    recursively) to TEXINPUTS, BIBINPUTS and BSTINPUTS, in precedence order.
+    Exposed on the result as `passthru.additionalTexInputs`.
   _preNormalizedExtraPackages (attrset, optional):
     Internally used by the main module to pass already normalized `extraTexPackages`.
     If provided, `extraTexPackages` is ignored for normalization.
@@ -139,13 +140,27 @@ with lib; let
         discoveredPackages = discovered;
       });
 
-  additionalTexInputs = args._additionalTexInputs or [];
-  validatedAdditionalTexInputs = let
-    renderedPaths = map toString additionalTexInputs;
-    hasTexinputsSeparators = path: lib.hasInfix ":" path || lib.hasInfix ";" path;
+  # Shared source roots (the module's additionalSources and
+  # commonAdditionalSources), in kpathsea precedence order. Each root has to
+  # reach the build as a store path that carries string context. Without
+  # context the derivation does not depend on that path, and a sandboxed
+  # build cannot see it. Interpolating a Nix path copies it into the store with
+  # context. A string root must already carry context (a derivation or a store
+  # path). A plain string such as "/home/me/templates" is refused here, because
+  # it would type-check and then fail inside the sandbox.
+  additionalTexInputs = map (root: let
+    rendered = "${root}";
   in
-    assert builtins.all (path: !hasTexinputsSeparators path) renderedPaths; renderedPaths;
-  texInputsValue = lib.concatStringsSep ":" (["."] ++ validatedAdditionalTexInputs);
+    if !(builtins.hasContext rendered)
+    then throw "latex-utils: additional source '${rendered}' is not a Nix path or store path, so a sandboxed build cannot see it; pass a path (e.g. ./templates) or a derivation"
+    else if lib.hasInfix ":" rendered || lib.hasInfix ";" rendered
+    then throw "latex-utils: additional source '${rendered}' contains a kpathsea path separator (':' or ';')"
+    else rendered)
+  (args._additionalTexInputs or []);
+  # `dir//` makes kpathsea search dir and every directory below it, so a class,
+  # style or bibliography nested anywhere under a root resolves without
+  # enumerating directories at evaluation time.
+  texInputsValue = lib.concatStringsSep ":" (["."] ++ map (root: "${root}//") additionalTexInputs);
 
   allPackages =
     {
@@ -176,6 +191,8 @@ in
   chosenStdenv.mkDerivation {
     inherit src;
     name = fixedName;
+
+    passthru = {inherit additionalTexInputs;};
 
     nativeBuildInputs =
       (args.nativeBuildInputs or [])

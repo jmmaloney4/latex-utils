@@ -36,6 +36,7 @@
     import ../modules/latex-utils/document-processing.nix {
       inherit pkgs lib documents moduleCommonAdditionalSources;
       moduleExtraTexPackages = [];
+      notebooks = [];
     };
 
   docWithAdditionalSources = {
@@ -78,6 +79,13 @@
   };
   nestedBibliographyDrv = nestedBibliographyProcessing.mkDoc docWithCommonSources;
 
+  mkLatexPdfDocument = pkgs.callPackage ../lib/mkLatexPdfDocument.nix {};
+  pathRootDrv = mkLatexPdfDocument {
+    name = "path-root.pdf";
+    src = moduleDocSrc;
+    _additionalTexInputs = [./fixtures/composable-sources/shared];
+  };
+
   additionalSourcesDoc = builtins.head additionalSourcesProcessing.processedDocuments;
   additionalSourcesDrv = additionalSourcesProcessing.mkDoc docWithAdditionalSources;
   commonSourcesDoc = builtins.head commonSourcesProcessing.processedDocuments;
@@ -99,18 +107,16 @@ in {
     expected = true;
   };
 
-  testAdditionalSourcesComposeDocumentSrc = {
-    expr =
-      lib.hasInfix "TEXINPUTS" additionalSourcesDrv.buildPhase
-      && lib.hasInfix (builtins.unsafeDiscardStringContext "${sharedTemplateSrc}") additionalSourcesDrv.buildPhase;
-    expected = true;
+  # The roots reach the derivation as one ordered list, so the tests below
+  # assert on that list instead of searching buildPhase text.
+  testAdditionalSourcesReachBuild = {
+    expr = map builtins.unsafeDiscardStringContext additionalSourcesDrv.additionalTexInputs;
+    expected = [(builtins.unsafeDiscardStringContext "${sharedTemplateSrc}")];
   };
 
-  testCommonAdditionalSourcesComposeDocumentSrc = {
-    expr =
-      lib.hasInfix "TEXINPUTS" commonSourcesDrv.buildPhase
-      && lib.hasInfix (builtins.unsafeDiscardStringContext "${sharedTemplateSrc}") commonSourcesDrv.buildPhase;
-    expected = true;
+  testCommonAdditionalSourcesReachBuild = {
+    expr = map builtins.unsafeDiscardStringContext commonSourcesDrv.additionalTexInputs;
+    expected = [(builtins.unsafeDiscardStringContext "${sharedTemplateSrc}")];
   };
 
   # bibtex/biber resolve .bib through BIBINPUTS and .bst through BSTINPUTS,
@@ -120,26 +126,40 @@ in {
     expected = true;
   };
 
-  testNestedBibliographyOnlyDirectoryIsSearched = {
-    expr =
-      lib.hasInfix
-      (builtins.unsafeDiscardStringContext "${sharedBibliographySrc}/bibliography/refs")
-      nestedBibliographyDrv.buildPhase;
+  # A root goes on the search paths as `root//`, so kpathsea searches every
+  # directory below it, including directories that hold only a .bib.
+  testSharedRootIsSearchedRecursively = {
+    expr = lib.hasInfix "${builtins.unsafeDiscardStringContext "${sharedBibliographySrc}"}//" nestedBibliographyDrv.buildPhase;
     expected = true;
   };
 
   testDocumentAdditionalSourcesPrecedeCommonSources = {
+    expr = map builtins.unsafeDiscardStringContext precedenceDrv.additionalTexInputs;
+    expected = map builtins.unsafeDiscardStringContext ["${documentOverrideSrc}" "${sharedTemplateSrc}"];
+  };
+
+  # The sandbox defect this guards against: `toString ./templates` yields the
+  # path with no store context, so the build never depends on it. A Nix path
+  # root must become a store path that carries context.
+  testPathRootBecomesStorePathWithContext = {
     expr = let
-      buildPhaseParts = lib.splitString (builtins.unsafeDiscardStringContext "${documentOverrideSrc}") precedenceDrv.buildPhase;
-      shared = builtins.unsafeDiscardStringContext "${sharedTemplateSrc}";
+      root = builtins.head pathRootDrv.additionalTexInputs;
     in
-      # The override root appears several times (its root and subdirectories,
-      # in both branches of the kpathsea export loop), so check that the shared template is absent
-      # before the first occurrence and present after it.
-      builtins.length buildPhaseParts
-      > 1
-      && !(lib.hasInfix shared (builtins.head buildPhaseParts))
-      && lib.hasInfix shared (lib.concatStrings (builtins.tail buildPhaseParts));
+      builtins.hasContext root && lib.hasPrefix builtins.storeDir root;
     expected = true;
+  };
+
+  # A plain string would type-check as a path and then fail inside the
+  # sandbox, so it is refused when the document is evaluated.
+  testContextlessStringRootIsRefused = {
+    expr =
+      (builtins.tryEval (builtins.deepSeq
+        (mkLatexPdfDocument {
+          name = "refused.pdf";
+          src = moduleDocSrc;
+          _additionalTexInputs = ["/nonexistent/latex-utils-shared"];
+        }).additionalTexInputs
+        true)).success;
+    expected = false;
   };
 }

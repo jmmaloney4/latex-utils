@@ -12,21 +12,6 @@
   findLatexPackages = import ../../lib/findLatexPackages.nix {inherit pkgs lib;};
   normalizeHelpers = import ../../lib/normalizeExtraTexPackages.nix {inherit pkgs lib;};
 
-  collectAncestorDirectories = rootPath: currentPath:
-    if currentPath == rootPath
-    then [rootPath]
-    else if !(lib.hasPrefix "${rootPath}/" currentPath)
-    then [rootPath]
-    else let
-      parentPath = builtins.dirOf currentPath;
-    in
-      [currentPath]
-      ++ (
-        if parentPath == currentPath
-        then []
-        else collectAncestorDirectories rootPath parentPath
-      );
-
   # First, normalize module-level extraTexPackages (once)
   # For module-level, we don't have discovered packages yet, so pass empty attrset
   moduleExtraPackagesNormalized = lib.addErrorContext "while normalizing module-level extraTexPackages" (
@@ -39,80 +24,18 @@
   # Process each document to get its discovered and extra packages
   processedDocuments =
     map (doc: let
-      documentAdditionalSources = doc.additionalSources or [];
-      commonAdditionalSources = moduleCommonAdditionalSources;
       workingDirectory = doc.workingDirectory or ".";
       documentSearchPaths = findLatexFiles {
         basePath = "${doc.src}/${workingDirectory}";
       };
-      additionalSourceFilesByRoot =
-        (map
-          (rootPath: {
-            inherit rootPath;
-            files = findLatexFiles {
-              basePath = rootPath;
-            };
-            # Search-path only, never scanned for packages: styles, bibliography
-            # databases and bibliography styles can sit in directories that hold
-            # no .tex/.cls file, and kpathsea still has to find them there.
-            resourceFiles = findLatexFiles {
-              basePath = rootPath;
-              extensions = [".sty" ".bib" ".bst"];
-            };
-          })
-          (map toString documentAdditionalSources))
-        ++ (map
-          (rootPath: {
-            inherit rootPath;
-            files = findLatexFiles {
-              basePath = rootPath;
-            };
-            # Search-path only, never scanned for packages: styles, bibliography
-            # databases and bibliography styles can sit in directories that hold
-            # no .tex/.cls file, and kpathsea still has to find them there.
-            resourceFiles = findLatexFiles {
-              basePath = rootPath;
-              extensions = [".sty" ".bib" ".bst"];
-            };
-          })
-          (map toString commonAdditionalSources));
-      additionalTexInputDirectories = lib.lists.unique (
-        builtins.concatLists (
-          map
-          (entry:
-            [entry.rootPath]
-            ++ builtins.concatLists (
-              map (filePath: collectAncestorDirectories entry.rootPath (builtins.dirOf filePath)) (entry.files ++ entry.resourceFiles)
-            ))
-          additionalSourceFilesByRoot
-        )
-      );
-      orderedAdditionalSearchPaths = builtins.concatLists (
-        map
-        (entry: let
-          searchDirectoriesForEntry = lib.lists.unique (
-            [entry.rootPath]
-            ++ builtins.concatLists (
-              map (filePath: collectAncestorDirectories entry.rootPath (builtins.dirOf filePath)) entry.files
-            )
-          );
-        in
-          builtins.concatLists (
-            map
-            (searchDirectory:
-              builtins.filter (
-                filePath:
-                  filePath == searchDirectory || builtins.dirOf filePath == searchDirectory
-              )
-              entry.files)
-            searchDirectoriesForEntry
-          ))
-        additionalSourceFilesByRoot
-      );
-
-      # Get all LaTeX files for this document in the same effective precedence
-      # order as the build: workingDirectory first, then TEXINPUTS directories.
-      searchPaths = lib.lists.unique (documentSearchPaths ++ orderedAdditionalSearchPaths);
+      # Document roots first, then module-wide ones. kpathsea takes the first
+      # match, so a document's own root can override a shared class.
+      additionalSourceRoots = (doc.additionalSources or []) ++ moduleCommonAdditionalSources;
+      # Shared roots are scanned for packages too (a shared .cls pulls in its
+      # own \RequirePackage set), in the same precedence order as the build.
+      additionalSearchPaths =
+        builtins.concatMap (root: findLatexFiles {basePath = "${root}";}) additionalSourceRoots;
+      searchPaths = lib.lists.unique (documentSearchPaths ++ additionalSearchPaths);
 
       # Extract packages from each file with better error handling
       discovered =
@@ -148,7 +71,7 @@
       inherit doc;
       discovered = discovered;
       extraNormalized = mergedExtraPackages;
-      additionalTexInputDirectories = additionalTexInputDirectories;
+      inherit additionalSourceRoots;
     })
     documents;
 
@@ -224,9 +147,9 @@ in {
       if processedDoc != null
       then processedDoc.extraNormalized
       else {};
-    additionalTexInputDirectories =
+    additionalSourceRoots =
       if processedDoc != null
-      then processedDoc.additionalTexInputDirectories
+      then processedDoc.additionalSourceRoots
       else [];
   in
     (pkgs.callPackage ../../lib/mkLatexPdfDocument.nix {}) (doc
@@ -234,7 +157,7 @@ in {
         # Pass pre-normalized packages under a different parameter name
         # to avoid double-normalization
         _preNormalizedExtraPackages = extraPackagesForDoc;
-        _additionalTexInputs = additionalTexInputDirectories;
+        _additionalTexInputs = additionalSourceRoots;
         engine = engine;
         # Don't pass extraTexPackages - let mkLatexPdfDocument use the raw one if needed
       });

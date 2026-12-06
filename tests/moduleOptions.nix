@@ -316,13 +316,7 @@ in {
   };
 
   testCommonAndDocumentAdditionalSourcesPropagateToBuild = {
-    expr = let
-      buildPhaseParts = lib.splitString (builtins.unsafeDiscardStringContext "${documentSharedSource}") composedSourceDrv.buildPhase;
-    in
-      lib.hasInfix (builtins.unsafeDiscardStringContext "${moduleSharedSource}") composedSourceDrv.buildPhase
-      && lib.hasInfix (builtins.unsafeDiscardStringContext "${documentSharedSource}") composedSourceDrv.buildPhase
-      && builtins.length buildPhaseParts > 1
-      && lib.hasInfix (builtins.unsafeDiscardStringContext "${moduleSharedSource}") (builtins.elemAt buildPhaseParts 1);
-    expected = true;
+    expr = map builtins.unsafeDiscardStringContext composedSourceDrv.additionalTexInputs;
+    expected = map builtins.unsafeDiscardStringContext ["${documentSharedSource}" "${moduleSharedSource}"];
   };
 }

@@ -451,13 +451,16 @@ latex-utils.documents = [
 ];
 ```
 
-During per-system document processing these paths are scanned for package
-discovery, and at build time the declared roots plus nested directories that
-contain discovered LaTeX-related files are added to `TEXINPUTS` (and to
-`BIBINPUTS`/`BSTINPUTS`, so bibtex and biber find shared `.bib`/`.bst` files), so shared
-files like `templates/cavinslegal.cls` can be resolved with
-`\documentclass{cavinslegal}` without copying them into each document
-directory.
+Each root is copied into the Nix store and becomes a dependency of the
+document's build, so it is visible inside the sandbox even when it sits outside
+the document's `src`. At build time each root goes on `TEXINPUTS`, `BIBINPUTS`
+and `BSTINPUTS` as `root//`, so kpathsea searches it and every directory below
+it. `\documentclass{cavinslegal}` then resolves `templates/cavinslegal.cls`,
+and bibtex or biber resolve a shared `.bib` in any subdirectory, without copying
+either into each document directory. The roots are also scanned for package
+discovery. A root must be a Nix path (`./templates`) or a derivation. A plain
+string such as `"/home/me/templates"` is refused at evaluation, because a
+sandboxed build could not see it.
 
 Document-specific `additionalSources` are searched before
 `commonAdditionalSources`, so a document can override a shared class, style, or
