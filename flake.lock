@@ -428,11 +428,11 @@
         "uv2nix": "uv2nix"
       },
       "locked": {
-        "lastModified": 1796342578,
-        "narHash": "sha256-FlXKCG96BdWb6j/+h3RnAatfgeqiU2BaVgWSZS7Xzl8=",
+        "lastModified": 1796568284,
+        "narHash": "sha256-w0VL0rxCfBWkg4QFELNfJyVf2clh6SihlAMvvyGudnk=",
         "owner": "jmmaloney4",
         "repo": "jackpkgs",
-        "rev": "eb801a0dfbdfda4dbb2324971a73ba9384abfc81",
+        "rev": "c1bfa0094acfffee30d8abf91c95bd4702a9d8cb",
         "type": "github"
       },
       "original": {
