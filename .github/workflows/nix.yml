@@ -14,7 +14,7 @@ permissions:
   statuses: read
 jobs:
   nix:
-    uses: jmmaloney4/sector7/.github/workflows/nix.yml@7d183edc199c374a2af8d2c616e5e47efa51cdea # main
+    uses: jmmaloney4/sector7/.github/workflows/nix.yml@b3e5ec50e67aedcda97d886f8552d72aecce26c0 # main
     with:
       runs-on: '["self-hosted","heavy"]'
       repository: ${{ github.repository }}
