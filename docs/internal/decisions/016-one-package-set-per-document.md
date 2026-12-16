@@ -1,7 +1,7 @@
 # ADR 016: A Document's Build Uses One Package Set, Computed Beside the Document
 
 *Date:* 2026-12-16
-*Status:* proposed
+*Status:* accepted
 
 ## Context
 
