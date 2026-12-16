@@ -59,9 +59,9 @@ in {
 
       # Import output assembly
       outputsModule = import ./latex-utils/outputs.nix {
-        inherit config lib pkgs documents notebooks enableVSCode flakeCheck;
+        inherit config lib pkgs notebooks enableVSCode flakeCheck;
         # Document processing outputs
-        inherit (documentProcessing) mkDoc mkNotebook;
+        inherit (documentProcessing) mkDoc mkNotebook processedDocuments;
         # TeX environment outputs
         inherit (texEnvironment) unifiedPackages unifiedTexShell;
         # VSCode integration outputs

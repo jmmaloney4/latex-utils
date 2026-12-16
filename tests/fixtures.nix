@@ -6,11 +6,13 @@
 #
 #   harness       outputs of the `tests/flake.nix` harness flake
 #                 (no documents, VS Code integration on)
-#   withDocument  outputs of a flake that declares one document, `test.pdf`
-#   withNotebook  outputs of a flake that declares one notebook, `notebook-fixture.pdf`
-#   mkFixture     `moduleConfig: outputs` -- for a test that genuinely needs a
-#                 bespoke flake-parts configuration; every call is a fresh
-#                 `mkFlake` evaluation, so prefer one of the two shared fixtures
+#   withDocument       outputs of a flake that declares one document, `test.pdf`
+#   withNotebook       outputs of a flake that declares one notebook, `notebook-fixture.pdf`
+#   withDiscoveredOnly outputs of a flake that declares one document, `discovered-only.pdf`,
+#                      which loads a TeX package it does not declare
+#   mkFixture          `moduleConfig: outputs` -- for a test that genuinely needs a
+#                      bespoke flake-parts configuration; every call is a fresh
+#                      `mkFlake` evaluation, so prefer one of the shared fixtures
 #
 # The attrset is built ONCE (in the root flake's `nix-unit.tests`) and passed
 # to every integration test as `fixtures`. Nix evaluates each value lazily and
@@ -80,6 +82,20 @@ in {
       {
         name = "notebook-fixture.pdf";
         src = fixtureNotebook;
+      }
+    ];
+  };
+
+  # One LaTeX document that declares no TeX packages and loads `braket` from
+  # its source. The check in tests/discoveredPackagesE2e.nix builds its package
+  # (ADR 016).
+  withDiscoveredOnly = mkFixture {
+    systems = [system];
+    imports = [../modules/latex-utils.nix];
+    latex-utils.documents = [
+      {
+        name = "discovered-only.pdf";
+        src = ./fixtures/discovered-packages;
       }
     ];
   };

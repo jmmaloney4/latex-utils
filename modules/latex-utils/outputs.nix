@@ -2,7 +2,7 @@
   config,
   lib,
   pkgs,
-  documents,
+  processedDocuments,
   notebooks,
   enableVSCode,
   flakeCheck,
@@ -24,18 +24,19 @@
 
   # Every document of every kind, LaTeX first so existing consumers keep their
   # `default`. `build` is lazy: nothing is built or even instantiated until a
-  # package is forced.
+  # package is forced. LaTeX documents arrive already processed, each with the
+  # package set its build uses, so `mkDoc` gets the record as is.
   allEntries =
-    map (doc: {
+    map (processed: {
       kind = "documents";
-      inherit (doc) name;
-      packageName = lib.removeSuffix ".pdf" doc.name;
+      inherit (processed.doc) name;
+      packageName = lib.removeSuffix ".pdf" processed.doc.name;
       # Unchanged from before notebooks existed: the aggregate copies a
       # LaTeX document under its declared name.
-      fileName = doc.name;
-      build = mkDoc doc;
+      fileName = processed.doc.name;
+      build = mkDoc processed;
     })
-    documents
+    processedDocuments
     ++ map (nb: {
       kind = "notebooks";
       inherit (nb) name;

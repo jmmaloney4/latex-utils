@@ -7,8 +7,9 @@
 # and the bibliography entry's title, which proves BIBINPUTS found the .bib
 # (the title is brace-protected in the .bib, because the plain style lowercases titles).
 # latexmk runs with -f, so a missing citation would not fail the build on its
-# own; that is why the text is asserted. Unit tests cannot cover this: their
-# roots are derivations, whose strings always carry store context.
+# own; that is why the text is asserted. Unit tests cannot cover this: the
+# sandboxed nix-unit check cannot build a PDF, so tests/composableSources.nix
+# asserts on the search-path strings only.
 {
   pkgs,
   lib,
@@ -26,7 +27,7 @@
     workingDirectory = ".";
     inputFile = "main.tex";
   };
-  pdf = processing.mkDoc doc;
+  pdf = processing.mkDoc (builtins.head processing.processedDocuments);
 in
   pkgs.runCommand "check-composable-sources-e2e" {
     nativeBuildInputs = [pkgs.poppler-utils];
