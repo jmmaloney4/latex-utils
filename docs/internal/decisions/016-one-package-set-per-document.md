@@ -68,7 +68,9 @@ packages at all and no error.
      reads the package list off the document derivation's TeX environment;
    - a `checks` entry, `discovered-packages-e2e`, that builds a document
      through the flake module with no declared packages, and asserts in the
-     PDF text that the package it loads took effect.
+     PDF text that the package it loads took effect. The fixture typesets its
+     marker only under `\ifdefined\braket`, so the text cannot appear unless
+     the package is defined.
 
    Every source root these tests declare is a checked-in path, for the reason
    in Consequences. The two derivation-backed roots in
@@ -176,6 +178,11 @@ derivation-backed roots, 227 passed and
 that document's `buildPhase` reached the scan of a `writeTextDir` root, which
 the sandboxed check cannot realise (`building using a diverted store is not supported on this platform`). With those roots as checked-in paths, all 228
 pass.
+
+The end-to-end check was measured both ways too. With `mkDoc` put back on
+the declared extras, it fails: the document build stops on
+`File 'braket.sty' not found` (latexmk exits nonzero under `-f`). With this
+change it builds, and the PDF holds the marker.
 
 ## Reserved seams
 
