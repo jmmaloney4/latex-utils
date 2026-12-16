@@ -41,6 +41,27 @@ Parameters (passed as an attribute set):
     scanning is switched off, so this must already hold every package the
     document needs beyond `scheme`, including the ones its sources load
     (ADR 016).
+  unavailableSources ("fail" or "record", optional, default "fail"):
+    What the default build phases do when LaTeX reads a file of `src` whose
+    content is not in the build's copy. A Nix build gets the tracked tree only,
+    and two systems keep file content outside it: git-annex stores a file as a
+    symlink into `.git`, which the copy keeps as a link pointing at nothing,
+    and git-lfs stores a file whose content was not fetched as a pointer, a
+    few lines of text.
+    - "fail": the build fails, and its last lines name the files and the
+      command that builds the document from the working tree instead
+      (`passthru.buildInPlace`).
+    - "record": the build succeeds and `$out` is a directory holding `BLOCKED`,
+      the list of those files, when they are the run's only errors. Any other
+      error still fails the build, and a document that reads none of them
+      gives `$out/<name>.pdf` as usual.
+    A document that carries such a file without reading it builds either way.
+  _sourceLocation (string or null, optional, default null):
+    Path of `src` inside the flake that declares it. It lets
+    `passthru.buildInPlace` find the working tree's copy of the source from the
+    checkout alone: below the top-level directory of the git checkout it is run
+    in, which is where the flake is taken to be; with null the script takes the
+    source directory as its argument.
   texPackages (attrset of derivations, optional, default: {}):
     An additional attribute set of TeX Live packages to include, typically for packages
     not found by name in `pkgs.texlive`.
@@ -66,7 +87,9 @@ Parameters (passed as an attribute set):
 
 Returns:
   derivation: A Nix derivation that builds the LaTeX document into a PDF file.
-              The output PDF will be available as `$out`.
+              The output PDF will be available as `$out`. `passthru` carries
+              `buildInPlace`, a program that builds the same document from a
+              working tree: `nix run .#<package> -- [<source dir>] [<output PDF>]`.
 
 Example:
   (callPackage ./mkLatexPdfDocument.nix {}) {
@@ -86,6 +109,8 @@ args @ {
   scheme ? pkgs.texlive.scheme-basic,
   silent ? false,
   engine ? "lualatex",
+  unavailableSources ? "fail",
+  _sourceLocation ? null,
   ...
 }:
 with lib; let
@@ -93,7 +118,17 @@ with lib; let
     if pkgs.lib.strings.hasSuffix ".pdf" name
     then name
     else "${name}.pdf";
+  packageName = removeSuffix ".pdf" fixedName;
   chosenStdenv = args.stdenv or pkgs.stdenvNoCC;
+
+  # What the default phases do with a file LaTeX read but the build did not
+  # have. Anything but these two is a typo in a caller, refused here.
+  recordMode =
+    if unavailableSources == "record"
+    then true
+    else if unavailableSources == "fail"
+    then false
+    else throw "mkLatexPdfDocument: unavailableSources is '${unavailableSources}', expected \"fail\" or \"record\" (document '${name}')";
 
   # Import helpers
   findLatexFiles = import ../lib/findLatexFiles.nix {inherit pkgs lib;};
@@ -190,12 +225,222 @@ with lib; let
     inherit pkgs;
     fonts = [texEnv];
   };
+  # Shell that the store build and the in-place build share, so the two cannot
+  # drift: TeX's caches and search paths, the font cache, the font database,
+  # and latexmk with this document's engine. Each caller sets HOME first and
+  # runs it from the document's working directory.
+  texSetup = ''
+    export XDG_CACHE_HOME="$HOME/.cache"
+    export TEXMFVAR="$XDG_CACHE_HOME/texmf-var"
+    export TEXMFCACHE="$XDG_CACHE_HOME/texmf-var"
+    export TEXMFCONFIG="$XDG_CACHE_HOME/texmf-config"
+    export TEXMFHOME="$XDG_CACHE_HOME/texmf-home"
+    # The shared roots go on every kpathsea search path a document build
+    # resolves through: TEXINPUTS for .tex/.cls/.sty, BIBINPUTS for .bib
+    # databases (bibtex, and biber via kpsewhich), BSTINPUTS for .bst
+    # styles. The trailing ":" keeps the TeX Live defaults.
+    for kpseVar in TEXINPUTS BIBINPUTS BSTINPUTS; do
+      if [ -n "''${!kpseVar:-}" ]; then
+        export "$kpseVar=${texInputsValue}:''${!kpseVar}"
+      else
+        export "$kpseVar=${texInputsValue}:"
+      fi
+    done
+    export FONTCONFIG_CACHE_DIR="${fontconfigCache}/fontconfig"
+    export FONTCONFIG_FILE="${pkgs.fontconfig.out}/etc/fonts/fonts.conf"
+
+    mkdir -p "$TEXMFCACHE" "$TEXMFVAR" "$TEXMFCONFIG" "$TEXMFHOME" "$FONTCONFIG_CACHE_DIR"
+    mkdir -p "$HOME/.texlive2024/texmf-var"
+  '';
+
+  fontDatabase = ''
+    ${getExe' texEnv "luaotfload-tool"} --update --force
+  '';
+
+  # One line and no trailing newline: both callers append `|| rc=$?`.
+  latexmkCommand = "${getExe' texEnv "latexmk"} -f -interaction=nonstopmode -pdf -${engine} -bibtex -jobname=output ${inputFile}";
+
+  # Runs after latexmk, in the working directory. Fills `unavailable` and
+  # `asked`; in "record" mode leaves `.latex-utils-blocked` behind for the
+  # install phase. Exits nonzero for every failure in "fail" mode and for any
+  # failure the missing files do not explain in "record" mode.
+  reportUnavailableSources = ''
+    source ${../lib/unavailableSources.sh}
+    unavailable=""
+    asked=""
+    if [ -e output.log ]; then
+      unavailable="$(latex_utils_unavailable)"
+      asked="$(latex_utils_asked_for output.log "$unavailable")"
+    fi
+    if [ -n "$asked" ]; then
+      echo "latex-utils: LaTeX read files whose content was not in the build's copy:" >&2
+      while IFS= read -r file; do printf '  %s\n' "$file" >&2; done <<< "$asked"
+      echo "A Nix build gets the tracked tree only, and git keeps the content of these outside it:" >&2
+      echo "git-annex as a link into .git, git-lfs as a pointer file. A checkout has the content." >&2
+      if [ "${unavailableSources}" = "record" ]; then
+        others="$(latex_utils_other_errors output.log "$asked")"
+        if [ -n "$others" ]; then
+          echo "latex-utils: this run has other errors, which the missing files did not cause:" >&2
+          printf '%s\n' "$others" >&2
+          exit 1
+        fi
+        printf '%s\n' "$asked" > .latex-utils-blocked
+        # The run's own status is what those files made it; from here on the
+        # build succeeds.
+        rc=0
+        echo "latex-utils: recorded as blocked on those files. Nothing else in this document is verified." >&2
+      else
+        echo "Build the document from the working tree, where that content is:" >&2
+        echo "  nix run .#${packageName}" >&2
+        exit 1
+      fi
+    elif [ "$rc" -ne 0 ] && [ -n "$unavailable" ]; then
+      echo "latex-utils: these files in the source have no content in the build's copy. LaTeX did not" >&2
+      echo "read them, so they are not the cause of this failure:" >&2
+      while IFS= read -r file; do printf '  %s\n' "$file" >&2; done <<< "$unavailable"
+    fi
+  '';
+
+  # Builds the document from a working tree instead of the store copy. TeX
+  # runs on a scratch copy of the source, so the tree is never written to and
+  # no file in it has to change for the build to see its content: a git-annex
+  # link is replaced in the copy by the content its own target names, and a
+  # git-lfs pointer by the content its oid names.
+  buildInPlace = pkgs.writeShellScriptBin packageName ''
+    set -euo pipefail
+    export PATH=${texEnv}/bin:${lib.makeBinPath [pkgs.coreutils pkgs.findutils pkgs.git pkgs.qpdf pkgs.jq]}:"$PATH"
+
+    location=${
+      if _sourceLocation == null
+      then ""
+      else _sourceLocation
+    }
+    usage() {
+      cat >&2 <<USAGE
+    usage: nix run .#${packageName} -- [<source directory>] [<output PDF>]
+
+    Builds ${fixedName} from a working tree, with the TeX Live environment of the
+    Nix build. Content that a Nix build cannot see (git-annex and git-lfs files)
+    is read from the repository, so the result is the complete document.
+    USAGE
+      if [ -n "$location" ]; then
+        echo "The source directory defaults to <checkout>/$location." >&2
+      else
+        echo "Pass the source directory: this one is not inside the flake that builds it." >&2
+      fi
+      echo "The output defaults to ./result-${packageName}.pdf, in the current directory." >&2
+    }
+    [ "$#" -le 2 ] || { usage; exit 64; }
+    output="''${2:-$PWD/result-${packageName}.pdf}"
+    if [ "$#" -ge 1 ]; then
+      sourceDir="''${1%/}"
+    elif [ -n "$location" ]; then
+      root="$(git rev-parse --show-toplevel 2>/dev/null || true)"
+      [ -n "$root" ] || { echo "latex-utils: not inside a git checkout. Pass the source directory." >&2; exit 64; }
+      sourceDir="$root/$location"
+    else
+      usage
+      exit 64
+    fi
+    [ -d "$sourceDir" ] || { echo "latex-utils: no source directory at $sourceDir" >&2; exit 66; }
+    sourceDir="$(cd "$sourceDir" && pwd -P)"
+
+    work="$(mktemp -d)"
+    trap 'rm -rf "$work"' EXIT
+    copy="$work/source"
+    # A clone where the file system can make one, which is most of the copy on APFS.
+    cp -Rc "$sourceDir" "$copy" 2>/dev/null || { rm -rf "$copy"; cp -R "$sourceDir" "$copy"; }
+
+    # Content git keeps outside the tracked tree is found again in the copy,
+    # each file by what the checkout still knows about it: a git-annex link by
+    # its target, a git-lfs pointer by its oid. Both object stores hang off the
+    # common git directory, which linked worktrees share.
+    objects=""
+    top=""
+    if top="$(git -C "$sourceDir" rev-parse --show-toplevel 2>/dev/null)"; then
+      objects="$(cd "$top" && git rev-parse --git-common-dir 2>/dev/null || true)"
+      case "$objects" in /*) ;; *) objects="$top/$objects" ;; esac
+    fi
+    # Path of the source directory from the repository root, for the fetch
+    # commands. Empty when the source is not below the root, or there is no
+    # repository.
+    fromRoot=""
+    if [ -n "$top" ]; then
+      fromRoot="''${sourceDir#"$top"/}"
+      [ "$fromRoot" = "$sourceDir" ] && fromRoot=""
+    fi
+    unfetchedAnnex="$work/unfetched-annex"
+    unfetchedLfs="$work/unfetched-lfs"
+    : > "$unfetchedAnnex"
+    : > "$unfetchedLfs"
+    # git-annex: a relative link into .git/annex/objects, which in the copy
+    # points at nothing.
+    while IFS= read -r -d $'\0' link; do
+      [ -e "$link" ] && continue
+      target="$(readlink "$link")"
+      case "$target" in
+        */annex/objects/*) ;;
+        *) continue ;;
+      esac
+      key="''${target#*/annex/}"
+      if [ -n "$objects" ] && [ -e "$objects/annex/$key" ]; then
+        rm "$link"
+        cp "$objects/annex/$key" "$link"
+      else
+        printf '%s\n' "''${link#"$copy"/}" >> "$unfetchedAnnex"
+      fi
+    done < <(find "$copy" -type l -print0)
+    # git-lfs: a file whose content was not fetched is a pointer, a few lines of
+    # text whose oid line names the content. `grep -l` ends each name with a
+    # newline, so these are read a line at a time.
+    while IFS= read -r pointer; do
+      oid="$(sed -n 's/^oid sha256://p' "$pointer" | head -1)"
+      object="$objects/lfs/objects/''${oid:0:2}/''${oid:2:2}/$oid"
+      if [ -n "$objects" ] && [ -n "$oid" ] && [ -e "$object" ]; then
+        cp "$object" "$pointer"
+      else
+        printf '%s\n' "''${pointer#"$copy"/}" >> "$unfetchedLfs"
+      fi
+    done < <(find "$copy" -type f -size -4096c -exec grep -lE '^version https://git-lfs\.github\.com/spec/v1' {} +)
+
+    export HOME="$work/home"
+    mkdir -p "$HOME"
+    ${texSetup}
+    cd "$copy/${workingDirectory}"
+    # TeX wraps log lines, which can cut a long file name out of an error line.
+    export max_print_line=1000
+    ${fontDatabase}
+    status=0
+    ${latexmkCommand} || status=$?
+    if [ "$status" -ne 0 ]; then
+      if [ -s "$unfetchedAnnex" ]; then
+        echo "latex-utils: this repository has no content for these git-annex files. Fetch it and build again:" >&2
+        while IFS= read -r file; do echo "  git annex get -- $fromRoot/$file" >&2; done < "$unfetchedAnnex"
+      fi
+      if [ -s "$unfetchedLfs" ]; then
+        echo "latex-utils: these git-lfs files are still pointers here. Fetch their content and build again:" >&2
+        while IFS= read -r file; do echo "  git lfs pull --include=\"$fromRoot/$file\"" >&2; done < "$unfetchedLfs"
+      fi
+      exit "$status"
+    fi
+
+    mkdir -p "$(dirname "$output")"
+    ${finalizePdf.script {
+      input = outputPath;
+      output = "$output";
+    }}
+    echo "$output"
+  '';
 in
   chosenStdenv.mkDerivation {
     inherit src;
     name = fixedName;
 
-    passthru = {inherit additionalTexInputs;};
+    passthru = {
+      inherit additionalTexInputs buildInPlace;
+      # Where `src` sits in a checkout, for the in-place build (null if unknown).
+      sourceLocation = _sourceLocation;
+    };
 
     nativeBuildInputs =
       (args.nativeBuildInputs or [])
@@ -215,27 +460,7 @@ in
         echo $(pwd)
 
         export HOME=$(pwd)
-        export XDG_CACHE_HOME="$HOME/.cache"
-        export TEXMFVAR="$XDG_CACHE_HOME/texmf-var"
-        export TEXMFCACHE="$XDG_CACHE_HOME/texmf-var"
-        export TEXMFCONFIG="$XDG_CACHE_HOME/texmf-config"
-        export TEXMFHOME="$XDG_CACHE_HOME/texmf-home"
-        # The shared roots go on every kpathsea search path a document build
-        # resolves through: TEXINPUTS for .tex/.cls/.sty, BIBINPUTS for .bib
-        # databases (bibtex, and biber via kpsewhich), BSTINPUTS for .bst
-        # styles. The trailing ":" keeps the TeX Live defaults.
-        for kpseVar in TEXINPUTS BIBINPUTS BSTINPUTS; do
-          if [ -n "''${!kpseVar:-}" ]; then
-            export "$kpseVar=${texInputsValue}:''${!kpseVar}"
-          else
-            export "$kpseVar=${texInputsValue}:"
-          fi
-        done
-        export FONTCONFIG_CACHE_DIR="${fontconfigCache}/fontconfig"
-        export FONTCONFIG_FILE="${pkgs.fontconfig.out}/etc/fonts/fonts.conf"
-
-        mkdir -p "$TEXMFCACHE" "$TEXMFVAR" "$TEXMFCONFIG" "$TEXMFHOME" "$FONTCONFIG_CACHE_DIR"
-        mkdir -p "$HOME/.texlive2024/texmf-var"
+        ${texSetup}
 
         echo "==== ENVIRONMENT ===="
         env | grep TEXMF || true
@@ -249,16 +474,33 @@ in
 
         cd ${workingDirectory}
 
-        ${getExe' texEnv "luaotfload-tool"} --update --force
+        # TeX wraps log lines, which can cut a long file name out of an error line.
+        export max_print_line=1000
+        ${fontDatabase}
 
-        ${getExe' texEnv "latexmk"} \
-          -f -interaction=nonstopmode \
-          -pdf -${engine} -bibtex \
-          -jobname=output \
-          ${inputFile}
+        set +e
+        rc=0
+        ${latexmkCommand} || rc=$?
+        set -e
+        ${reportUnavailableSources}
+        if [ "$rc" -ne 0 ]; then exit "$rc"; fi
       '';
 
     installPhase =
       args.installPhase
-      or (finalizePdf.script {input = "output.pdf";});
+      or (
+        if recordMode
+        then ''
+          mkdir -p "$out"
+          if [ -e .latex-utils-blocked ]; then
+            cp .latex-utils-blocked "$out/BLOCKED"
+          else
+            ${finalizePdf.script {
+            input = "output.pdf";
+            output = "$out/${fixedName}";
+          }}
+          fi
+        ''
+        else (finalizePdf.script {input = outputPath;})
+      );
   }

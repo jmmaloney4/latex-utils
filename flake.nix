@@ -171,6 +171,9 @@
               discoveredPackagesReachDocuments = import ./tests/discoveredPackagesReachDocuments.nix {
                 inherit pkgs lib;
               };
+              unavailableSources = import ./tests/unavailableSources.nix {
+                inherit pkgs lib system fixtures;
+              };
             }
             // (import ./tests/testModuleLevel.nix {inherit pkgs lib;})
             // (import ./tests/moduleOptions.nix {inherit pkgs lib;})
@@ -195,6 +198,26 @@
         checks.discovered-packages-e2e = import ./tests/discoveredPackagesE2e.nix {
           inherit pkgs;
           pdf = fixtures.withDiscoveredOnly.packages.${system}.discovered-only;
+        };
+        # A file a Nix build cannot see (git-annex and git-lfs content): the
+        # helpers on written logs, the flake check on the engine's own error
+        # lines, and the in-place build against a repository made in the test
+        # (ADR 017).
+        checks.unavailable-sources = import ./tests/unavailableSourcesCheck.nix {
+          inherit pkgs;
+        };
+        checks.annexed-figure = import ./tests/annexedFigureE2e.nix {
+          inherit pkgs;
+          report = fixtures.withAnnexedFigure.checks.${system}.latex;
+        };
+        checks."lfs-pointer" = import ./tests/lfsPointerE2e.nix {
+          inherit pkgs;
+          report = fixtures.withLfsPointer.checks.${system}.latex;
+        };
+        checks.build-in-place = import ./tests/buildInPlaceE2e.nix {
+          inherit pkgs;
+          program = fixtures.withAnnexedFigure.apps.${system}.annexed-figure.program;
+          locatedProgram = fixtures.withAnnexedFigureLocated.apps.${system}.annexed-figure.program;
         };
         # treefmt config is managed by jackpkgs.fmt module
         # alejandra and latexindent are enabled by default

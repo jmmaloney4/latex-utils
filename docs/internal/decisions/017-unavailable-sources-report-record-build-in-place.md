@@ -1,0 +1,256 @@
+# ADR 017: A File a Nix Build Cannot See Is Reported, Recorded, or Built in Place
+
+*Date:* 2026-12-16
+*Status:* proposed
+
+## Context
+
+A Nix build gets a copy of a document's `src`. The copy holds the tracked tree
+and nothing else, and a symlink is copied as the symlink. Two systems keep
+file content outside the tracked tree, in two shapes:
+
+- **git-annex** stores a file as a relative symlink into `.git/annex/objects`.
+  The copy keeps the link, which then points at nothing.
+- **git-lfs** stores a file whose content was not fetched as a pointer: a
+  regular file of about 130 bytes of text.
+
+A document with such a figure fails its package build, and the failure reads
+as a LaTeX problem. From a consumer (`jmmaloney4/garden`, #3780), a poster with
+eight annexed figures:
+
+```
+! Package luatex.def Error: File `uwlogocenter.png' not found: using draft setting.
+… eight times, on each of three passes
+lualatex: Command for 'lualatex' gave return code 1
+```
+
+and `output.pdf` is still written, with empty boxes where the figures belong.
+For a pointer the engine says something else and stops: `! error:  (file fig.png) (readpng): internal error`, `!  ==> Fatal error occurred, no output PDF file produced!`.
+
+Four facts decide what can be done about it, each measured:
+
+1. **Evaluation cannot tell which files matter.** In the store copy of the
+   source, `builtins.readDir` reports the link as `symlink` and
+   `builtins.pathExists` returns `true` for it (it uses `lstat`);
+   `builtins.readLink` does not exist in Nix 2.35. So "the source holds such a
+   file" is all evaluation can know.
+2. **Holding such a file does not mean the document needs it.** In garden,
+   `elements-of-tropical-geometry` guards its annexed figure with
+   `\IfFileExists` and builds; `resume` tracks a symlink into the Nix store
+   that nothing reads, and builds. A rule that refuses a source with a
+   dangling link breaks documents that build today.
+3. **Only the engine knows.** Whether LaTeX read the file is in `output.log`,
+   on lines that name the file.
+4. **The content is in the checkout.** An annex link resolves in the main
+   checkout, where `.git` is a directory, and the link's target names the
+   object, so the content can be found from the common git directory of any
+   worktree. A pointer names its object by oid. Unlocking files or fetching
+   content would put the content in the tree instead, which is a change of
+   working-tree state (Consequences).
+
+The consumer's stopgap was a hand-written list of documents to leave out of
+its own check (garden#3782). It is a list to forget to update, and it leaves
+those documents unchecked.
+
+## Decision
+
+1. **The builder decides after TeX has run.** The default build phase lists
+   the files in the source whose content is not in the copy (a symlink that
+   does not resolve, a pointer file) and then reads `output.log` for the error
+   lines that name one of them. Those are the files LaTeX asked for. The logic
+   is in `lib/unavailableSources.sh`, plain shell, so a check can run it on a
+   written log.
+
+2. **A document that asked for such a file did not build.** In `"fail"` mode,
+   the default, the build fails and its last lines name the files, say why,
+   and give the command that builds the document from the working tree. The
+   build fails this way even when latexmk exits 0, since a PDF with empty
+   boxes is not the document.
+
+3. **The flake check records instead of failing or skipping.**
+   `mkLatexPdfDocument` takes `unavailableSources = "record"`, which the
+   check's build of each document uses. When the files LaTeX asked for are the
+   run's only errors, the build succeeds and `$out` holds `BLOCKED`, the list
+   of those files. Any other error fails the build: a misspelt file name in a
+   document with annexed figures is a real error, and the check catches it.
+   `checks.latex` writes a report naming each such document and its files.
+
+4. **Every LaTeX document gets an app that builds it in place.**
+   `nix run .#<package> -- [<source directory>] [<output PDF>]` copies the
+   source to a scratch directory, replaces each annex link by the object its
+   target names and each pointer by the object its oid names, and runs the
+   same `latexmk`, with the document's own TeX Live environment. It finds the
+   source from the checkout when `src` is inside the flake (`_sourceLocation`,
+   derived from `self.outPath`): below the top-level directory of the git
+   checkout it is run in, which is where the flake is taken to be. It writes
+   `./result-<package>.pdf` by default, names it on its last output line, and
+   never writes to the tree.
+
+5. **A document cannot take the module's own app name.** It would be
+   shadowed in `apps`, as a package name is in `packages`; it is refused when
+   the app list is first forced.
+
+6. **Nothing is predicted at evaluation time.** No exclusion list, no scan:
+   the first two facts above make any prediction either wrong or blind.
+
+## Alternatives Considered
+
+1. **Store build-read files as plain git objects** (un-annex the figures).
+   *Buys:* the smallest change, and hermetic builds everywhere. *Costs:* an
+   exception to the consumer's rule that images live in annex (ADR 172 there),
+   per file, forever. Rejected by the consumer's owner on 2026-12-16.
+2. **Unlock the files in the checkout**, so the tree holds the content and the
+   copy gets it. *Buys:* no code here; `nix build` works. *Costs:* a derivation
+   then depends on state git does not track (the same revision gives different
+   derivations on two machines), with no dirty-tree warning; and in a
+   jj-colocated checkout jj snapshots unlocked content as raw bytes into
+   commits. Rejected.
+3. **Figures as fixed-output inputs, keyed by content.** An annex key carries
+   the SHA-256 of the content and a pointer carries its oid, so each figure
+   could enter the build as a derivation with that hash: the same derivation
+   on every machine, and the content fetched from wherever it is available.
+   *Buys:* hermetic builds and a check that covers these documents everywhere,
+   CI included. *Costs:* a transport for the content. The consumer's annex
+   bucket is private and its objects are reachable only with credentials a
+   build must not hold; a public mirror is a decision about personal files; a
+   substituter carries it only after some checkout has built it once. Deferred,
+   with its trigger in Fog.
+4. **Detect at evaluation time and leave such documents out of the check**
+   (the consumer's hand-written list, automated). *Costs:* fact 1 makes the
+   detection blind to whether the link resolves, and fact 2 makes the rule
+   wrong: it drops documents that build. Rejected.
+5. **Guard every figure with `\IfFileExists`** and render a placeholder, as one
+   consumer document does. *Buys:* a hermetic build. *Costs:* a degraded PDF
+   with exit 0, and a burden on every author of every document. Kept as
+   something an author may choose, not as the mechanism.
+6. **Let `nix build` fall back to the working tree.** A derivation build
+   cannot read the working tree in a sandbox, and a result that depends on it
+   is not what `nix build` promises. Rejected; hence the separate app.
+
+## Consequences
+
+- **Pros:**
+  - The failure of a package build says what happened and what to run. The
+    same eight-figure poster now ends with the files, the reason, and
+    `nix run .#<package>`.
+  - The flake check stays green with such documents and says exactly what it
+    did not verify. A document with annexed figures is still checked for every
+    error that is not a missing figure, which no exclusion list gave.
+  - The in-place build works from the main checkout and from linked worktrees,
+    reads the content without changing the tree, and uses the document's own
+    TeX Live environment, so its output is the Nix build's output plus the
+    figures.
+- **Cons:**
+  - The check is green while a document is unverified beyond "no other
+    error". The report is the record; a consumer that needs those documents
+    verified where the content is absent needs Alternative 3.
+  - `packages.documents` is unchanged and still fails while any document
+    cannot be built from the store copy. A consumer's aggregate stays red
+    until Alternative 3, or until those documents are left out by hand.
+  - The in-place build is impure by nature: it reads the working tree and the
+    repository's object stores, and it needs the content to be there.
+  - The error lines the builder matches are the engine's wording, measured on
+    lualatex: the missing-file line, `File` followed by the name between a
+    backtick and an apostrophe, and the `(file …)` line. An engine that
+    reports a file another way makes the check fail on that document, which is
+    the loud direction; the e2e checks guard the two shapes measured here.
+  - A git-lfs object is looked up only under the common git directory's
+    `lfs/objects`, the default; `lfs.storage` and `.lfsconfig` are not read.
+  - A custom `buildPhase` or `installPhase` passed to `mkLatexPdfDocument`
+    gets none of this; it owns its phases.
+- **Behaviour change:** a package build that produced a PDF with empty boxes
+  and exit 0 now fails. It was never the document.
+
+Invalid states and where each land:
+
+| Input or state                                                                      | Tier                                                                                  |
+| ----------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
+| A source with a file whose content is outside the tree                              | allowed; only LaTeX reading it matters                                                |
+| LaTeX reads such a file, package build                                              | fails, with the files, the reason and `nix run .#<package>`                           |
+| LaTeX reads such a file, check build                                                | passes, `BLOCKED` names the files; any other error fails                              |
+| The engine stopped without a PDF after reading such a file                          | same as above; the fatal-error line is recognised as a consequence                    |
+| A misspelt figure name in a document that also has annexed ones                     | check fails; a missing-file error for a file whose content is present is a real error |
+| The content is not in the checkout, in-place build                                  | fails, and names `git annex get -- <path>` or `git lfs pull --include="<path>"`       |
+| In-place build with no source directory, outside a checkout or in one that lacks it | exits 64 or 66 before building anything, and says which                               |
+| A document named after the module's own app                                         | cannot be written; refused when the app list is first forced                          |
+| `unavailableSources` set to anything but `fail` or `record`                         | refused when the builder is evaluated                                                 |
+
+## Technical Details
+
+```nix
+# document-processing.nix
+mkDoc = processedDoc: {
+  build = mkLatexPdfDocument (processedDoc.doc // { … });
+  check = mkLatexPdfDocument (processedDoc.doc // {
+    name = "check-${processedDoc.doc.name}";
+    unavailableSources = "record";
+    …
+  });
+};
+sourceLocation = doc: /* path of `src` below `self.outPath`, or null */;
+
+# outputs.nix
+checks.latex = … # builds every `check`; writes and prints `report`
+apps.<package> = { type = "app"; program = "${build.buildInPlace}/bin/<package>"; };
+```
+
+The error lines, as the engine wrote them on the fixtures:
+
+| Source          | Error lines in `output.log`                                                      | `output.pdf` |
+| --------------- | -------------------------------------------------------------------------------- | ------------ |
+| annex link      | `` ! Package luatex.def Error: File `fig.png' not found: using draft setting. `` | written      |
+| git-lfs pointer | `! error:  (file fig.png) (readpng): internal error`                             | none         |
+|                 | `!  ==> Fatal error occurred, no output PDF file produced!`                      |              |
+
+On the consumer's poster, inside the kept failed build: 8 files unavailable,
+8 asked for, 0 other errors.
+
+Four things the checks caught that reading the code had not:
+
+- `find -size -1k` rounds up to whole KiB and so matches only empty files; a
+  pointer is about 130 bytes. The bound is in bytes (`-4096c`).
+- A stdenv build runs with `pipefail`, so the pointer search's `grep` exiting
+  1 on a source with no pointer ended the build inside the helper. "No match"
+  is the ordinary case and is not an error.
+- `grep -l` ends names with a newline; a loop that reads NUL-delimited names
+  never entered its body, so pointers were never replaced.
+- A document named after the module's own app was refused when `packages` was
+  forced, and not when `apps` was: the app list was built from the unchecked
+  list of documents, so the module's own app shadowed the document's without
+  a word. The app list is built from the checked one, and a nix-unit test
+  forces `apps` alone.
+
+## Reserved seams
+
+None.
+
+## Fog (do not build)
+
+- **Figures as content-addressed inputs** (Alternative 3). Build it when a
+  consumer needs annex-sourced documents verified or published where the
+  content is absent: a CI gate that runs from a bare clone, or a site that
+  consumes `packages.<name>`. The decision it needs first is the transport,
+  and each candidate is a decision for the consumer's owner: a substituter
+  (works only after a first build somewhere), a read-only mirror of build-read
+  content (a statement about which files may be public), or credentials in a
+  build. No seam is needed: it replaces how the builder assembles its copy of
+  `src`.
+- git-lfs storage configuration other than the default (`lfs.storage`,
+  `.lfsconfig`), when a consumer has one.
+- Reading the error lines of engines other than lualatex, when a consumer
+  builds such a document with one.
+
+## Task Breakdown
+
+One PR in this repository, tracked in **→ latex-utils#116**: the builder
+change, the app, the check, four checks and a nix-unit suite, this ADR, the
+README and `ARCHITECTURE.md`. Consumer follow-up, in `jmmaloney4/garden`: bump
+the pin, turn on `flakeCheck`, delete the hand-written exclusion list, and
+close garden#3780 with the rule for authors.
+
+## Supersedes / Dependencies
+
+- depends on: `014-lazy-source-scanning-and-sandbox-tests.md` and
+  `016-one-package-set-per-document.md` (`mkDoc` takes the processed record)
+- related: `jmmaloney4/garden` ADR 172 (git-annex migration), whose rule this
+  keeps and works around

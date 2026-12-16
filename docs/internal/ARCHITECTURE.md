@@ -57,12 +57,13 @@ ______________________________________________________________________
 
 ### 4.1 Flake Module Options
 
-| Option                             | Type                   | Purpose                                                                                                                       |
-| ---------------------------------- | ---------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
-| **`latex-utils.documents`**        | list of submodules     | Declare each PDF to build; fields: `name`, `src`, `inputFile`, `extraTexPackages`, etc.                                       |
-| **`latex-utils.notebooks`**        | list of submodules     | Executed MyST notebooks built to PDF (ADR 015); fields: `name`, `src`, `pythonPackages`, `hideInputTags`, `extraTexPackages`. |
-| **`latex-utils.extraTexPackages`** | homogeneous list \| fn | Global TeX pkgs for *all* docs. Accepts strings, derivations or a function `discovered: …`.                                   |
-| **`latex-utils.latexmk.engine`**   | enum                   | Default engine for CLI, VS Code settings and recipes (`lualatex`/`xelatex`/`pdflatex`).                                       |
+| Option                             | Type                   | Purpose                                                                                                                                   |
+| ---------------------------------- | ---------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| **`latex-utils.documents`**        | list of submodules     | Declare each PDF to build; fields: `name`, `src`, `inputFile`, `extraTexPackages`, etc.                                                   |
+| **`latex-utils.notebooks`**        | list of submodules     | Executed MyST notebooks built to PDF (ADR 015); fields: `name`, `src`, `pythonPackages`, `hideInputTags`, `extraTexPackages`.             |
+| **`latex-utils.extraTexPackages`** | homogeneous list \| fn | Global TeX pkgs for *all* docs. Accepts strings, derivations or a function `discovered: …`.                                               |
+| **`latex-utils.latexmk.engine`**   | enum                   | Default engine for CLI, VS Code settings and recipes (`lualatex`/`xelatex`/`pdflatex`).                                                   |
+| **`latex-utils.flakeCheck`**       | bool (default `false`) | Add `checks.<system>.latex`, which builds every document; one that reads a file a Nix build cannot see is reported, not failed (ADR 017). |
 
 > **Edge‑case:** lists must be homogeneous—mixing strings and derivations triggers a validation error.
 
@@ -75,6 +76,7 @@ ______________________________________________________________________
 - `mkMystPdfDocument{…}` – builds an executed MyST notebook with `jupytext --execute` + `nbconvert --to pdf` (xelatex, own TeX env: base set + `nbconvertTexPackages.nix`, thin template in `lib/nbconvert-template/`).
 - `finalizePdf` – the shared end of both builders: single PDF file at `$out`, deterministic trailer `/ID`.
 - `mkFontconfigCache(pkgs, fonts)` – shared font‑cache derivation.
+- `unavailableSources.sh` – shell functions the document builder sources: list the files in a source whose content is outside the tracked tree (git‑annex links, git‑lfs pointers) and read the TeX log for the ones LaTeX asked for (ADR 017).
 
 All functions are pure Nix and live under `lib/`.
 

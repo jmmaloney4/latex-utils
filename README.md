@@ -425,6 +425,29 @@ ______________________________________________________________________
 | `additionalSources` | `list of paths`    | `[]`       | Extra source roots added to this document's LaTeX search path |
 | `extraTexPackages`  | `list` or function | `[]`       | Additional packages                                           |
 
+### Figures that git-annex or git-lfs stores
+
+A Nix build gets a copy of the tracked tree, and git keeps the content of
+some files outside it: git-annex stores a file as a symlink into `.git`, and
+git-lfs stores a file whose content was not fetched as a pointer. LaTeX
+cannot read those from the copy. latex-utils neither moves the content nor
+changes your checkout:
+
+- `nix build .#<package>` fails, and its last lines name the files and give
+  the command below. A PDF with empty boxes is not treated as a build.
+- `nix run .#<package> -- [<source directory>] [<output PDF>]` builds the same
+  document from the working tree, reading the content from the repository. It
+  finds the source in the checkout when `src` is inside the flake, and writes
+  `./result-<package>.pdf`. Nothing in the tree is written.
+- `nix flake check` (with `latex-utils.flakeCheck = true`) builds every
+  document. One that reads such a file passes and is named in the check's
+  report with the files; any other error in it still fails the check.
+
+A figure LaTeX does not read, one guarded with `\IfFileExists` for instance,
+does not count. When the content is not in your checkout, the in-place build
+names the command that fetches it. See
+[ADR 017](docs/internal/decisions/017-unavailable-sources-report-record-build-in-place.md).
+
 ### Shared templates and composable source paths
 
 Use `latex-utils.commonAdditionalSources` to make repository-wide LaTeX assets
