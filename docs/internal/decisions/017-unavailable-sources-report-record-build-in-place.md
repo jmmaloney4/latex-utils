@@ -145,7 +145,8 @@ those documents unchecked.
   - The in-place build works from the main checkout and from linked worktrees,
     reads the content without changing the tree, and uses the document's own
     TeX Live environment, so its output is the Nix build's output plus the
-    figures.
+    figures. It names every tool it runs, so a shell with no `sed` or `grep`
+    on `PATH` builds too.
 - **Cons:**
   - The check is green while a document is unverified beyond "it builds with
     stand-ins". The report is the record; a consumer that needs those
@@ -185,6 +186,7 @@ Invalid states and where each land:
 | A blocked document with an error the TeX log does not show, a broken `.bib`         | check fails, and prints what the tool wrote                                           |
 | The content is not in the checkout, in-place build                                  | fails, and names `git annex get -- <path>` or `git lfs pull --include="<path>"`       |
 | In-place build with no source directory, outside a checkout or in one that lacks it | exits 64 or 66 before building anything, and says which                               |
+| In-place build run from an empty environment, with no `PATH`                        | builds; the program names every tool it runs, and borrows none                        |
 | A document named after the module's own app                                         | cannot be written; refused when the app list is first forced                          |
 | `unavailableSources` set to anything but `fail` or `record`                         | refused when the builder is evaluated                                                 |
 
@@ -238,7 +240,7 @@ review, second round; confirmed with the second run's verdict ignored). An
 image stand-in serves every image name: TeX tells an image by its content, so a
 blank PNG loads as `photo.jpg` and as `diag.pdf`.
 
-Five things the checks caught that reading the code had not:
+Six things the checks caught that reading the code had not:
 
 - `find -size -1k` rounds up to whole KiB and so matches only empty files; a
   pointer is about 130 bytes. The bound is in bytes (`-4096c`).
@@ -259,6 +261,15 @@ Five things the checks caught that reading the code had not:
   first consumer to turn the check on did. A fixture with one entry of each
   outcome is built by `checks.flake-check`, and each failure in the report
   says what it found.
+- The in-place program borrowed `sed` and `grep` from the caller's `PATH`
+  (latex-utils#117 review, third round). `nix run` leaves the default
+  directories on `PATH`, and on a NixOS container they hold neither: the
+  pointer search found nothing, the pointer stayed a pointer, and the build
+  failed with the engine's error instead of naming the fetch command. The
+  check had not seen it because a build environment has both. Every run in
+  the check now starts from an empty environment (`env -i`). Measured with
+  the check changed and the program not: `find: 'grep': No such file or directory`, then `libpng error: Not a PNG file`; with `gnused` and
+  `gnugrep` on the program's own `PATH`: passes.
 
 ## Reserved seams
 

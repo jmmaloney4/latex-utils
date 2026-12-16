@@ -438,7 +438,8 @@ changes your checkout:
 - `nix run .#<package> -- [<source directory>] [<output PDF>]` builds the same
   document from the working tree, reading the content from the repository. It
   finds the source in the checkout when `src` is inside the flake, and writes
-  `./result-<package>.pdf`. Nothing in the tree is written.
+  `./result-<package>.pdf`. Nothing in the tree is written, and nothing is
+  needed from your `PATH`.
 - `nix flake check` (with `latex-utils.flakeCheck = true`) builds every
   document. One that reads such a file passes and is named in the check's
   report with the files; any other error in it still fails the check.

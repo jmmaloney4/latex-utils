@@ -12,6 +12,12 @@
 # That is run here too, with its controls. A relative output path, with a
 # directory and a space in it, is written where the caller is, not in the
 # scratch copy.
+#
+# Every run here starts from an empty environment: no PATH, no HOME, no locale,
+# no TMPDIR. The program carries everything it runs. It used to borrow `sed`
+# and `grep` from the caller's PATH, which a NixOS container's default
+# directories do not have: the git-lfs pointers were never replaced, and the
+# build failed with the engine's error instead of naming the fetch command.
 {
   pkgs,
   # The in-place build program of a flake that declares the annexed fixture.
@@ -25,6 +31,7 @@ pkgs.runCommand "check-build-in-place" {
 } ''
   set -euo pipefail
   export HOME="$TMP/home" GIT_CONFIG_NOSYSTEM=1
+  empty() { env -i "$@"; }
   repo="$TMP/repo"
   mkdir -p "$repo/docs/paper"
   git -C "$repo" init -q
@@ -52,7 +59,7 @@ pkgs.runCommand "check-build-in-place" {
   # git-annex shape: a relative link into .git/annex/objects.
   ln -s "../../../.git/annex/objects/$key" "$src/fig.png"
   before="$(entries)"
-  ${program} "$src" "$TMP/annex.pdf" > "$TMP/path"
+  empty ${program} "$src" "$TMP/annex.pdf" > "$TMP/path"
   grep -qx "$TMP/annex.pdf" "$TMP/path" || { echo "did not print where it wrote:" >&2; cat "$TMP/path" >&2; exit 1; }
   head -c 5 "$TMP/annex.pdf" | grep -q '%PDF-'
   has_image "$TMP/annex.pdf"
@@ -63,7 +70,7 @@ pkgs.runCommand "check-build-in-place" {
   # not to the scratch copy the build runs in, and it may contain spaces.
   elsewhere="$TMP/elsewhere"
   mkdir -p "$elsewhere"
-  (cd "$elsewhere" && ${program} "$src" "out/my poster.pdf" > "$TMP/relative.path")
+  (cd "$elsewhere" && empty ${program} "$src" "out/my poster.pdf" > "$TMP/relative.path")
   [ "$(tail -1 "$TMP/relative.path")" = "$elsewhere/out/my poster.pdf" ] || { echo "named another path:" >&2; cat "$TMP/relative.path" >&2; exit 1; }
   has_image "$elsewhere/out/my poster.pdf"
   [ -z "$(ls -A "$elsewhere/out" | grep -v '^my poster\.pdf$')" ]
@@ -71,7 +78,7 @@ pkgs.runCommand "check-build-in-place" {
   # Control: no object to read. The build fails and the last lines name the file
   # and the command that fetches it, from the repository root.
   rm "$repo/.git/annex/objects/$key"
-  if ${program} "$src" "$TMP/none.pdf" > "$TMP/fail.log" 2>&1; then
+  if empty ${program} "$src" "$TMP/none.pdf" > "$TMP/fail.log" 2>&1; then
     echo "built a PDF without the figure's content" >&2
     exit 1
   fi
@@ -80,13 +87,13 @@ pkgs.runCommand "check-build-in-place" {
   # git-lfs shape: a pointer file whose oid names the object.
   rm "$src/fig.png"
   printf '%s\n' 'version https://git-lfs.github.com/spec/v1' "oid sha256:$oid" 'size 73' > "$src/fig.png"
-  ${program} "$src" "$TMP/lfs.pdf" > /dev/null
+  empty ${program} "$src" "$TMP/lfs.pdf" > /dev/null
   has_image "$TMP/lfs.pdf"
   head -1 "$src/fig.png" | grep -q 'git-lfs.github.com/spec/v1'
 
   # Control: the object is gone, so the pointer stays a pointer.
   rm "$repo/.git/lfs/objects/22/22/$oid"
-  if ${program} "$src" "$TMP/none2.pdf" > "$TMP/fail2.log" 2>&1; then
+  if empty ${program} "$src" "$TMP/none2.pdf" > "$TMP/fail2.log" 2>&1; then
     echo "built a PDF from a pointer" >&2
     exit 1
   fi
@@ -105,7 +112,7 @@ pkgs.runCommand "check-build-in-place" {
     (cd "$repo" && find . ! -path ./result-annexed-figure.pdf | LC_ALL=C sort)
   }
   before="$(listing)"
-  (cd "$repo" && ${locatedProgram}) > "$TMP/located.path"
+  (cd "$repo" && empty ${locatedProgram}) > "$TMP/located.path"
   # The path is the last line; latexmk's own output comes first.
   written="$(tail -1 "$TMP/located.path")"
   [ "$written" = "$repo/result-annexed-figure.pdf" ] || { echo "wrote to $written, not the current directory" >&2; exit 1; }
@@ -116,7 +123,7 @@ pkgs.runCommand "check-build-in-place" {
   # Control: no object to read. The build fails and names the command that
   # fetches the file, from the repository root.
   rm "$repo/.git/annex/objects/$key"
-  if (cd "$repo" && ${locatedProgram} > "$TMP/fail3.log" 2>&1); then
+  if (cd "$repo" && empty ${locatedProgram} > "$TMP/fail3.log" 2>&1); then
     echo "built a PDF without the figure's content" >&2
     exit 1
   fi
@@ -124,13 +131,13 @@ pkgs.runCommand "check-build-in-place" {
 
   # Controls: nowhere to look. Not inside a checkout, or inside one that does
   # not hold the source, the program says so and builds nothing.
-  if (cd "$TMP" && ${locatedProgram} > "$TMP/nogit.log" 2>&1); then
+  if (cd "$TMP" && empty ${locatedProgram} > "$TMP/nogit.log" 2>&1); then
     echo "built from outside a checkout" >&2
     exit 1
   fi
   grep -q 'not inside a git checkout' "$TMP/nogit.log"
   git init -q "$TMP/other"
-  if (cd "$TMP/other" && ${locatedProgram} > "$TMP/nosource.log" 2>&1); then
+  if (cd "$TMP/other" && empty ${locatedProgram} > "$TMP/nosource.log" 2>&1); then
     echo "built from a checkout without the source" >&2
     exit 1
   fi

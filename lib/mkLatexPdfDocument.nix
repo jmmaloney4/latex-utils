@@ -336,7 +336,12 @@ with lib; let
   # git-lfs pointer by the content its oid names.
   buildInPlace = pkgs.writeShellScriptBin packageName ''
     set -euo pipefail
-    export PATH=${texEnv}/bin:${lib.makeBinPath [pkgs.coreutils pkgs.findutils pkgs.git pkgs.qpdf pkgs.jq]}:"$PATH"
+    # Every tool this program runs is named here, so nothing is borrowed from
+    # the caller's PATH: `nix run` leaves the default directories on it, which
+    # on a NixOS container hold no sed or grep, and the pointer search below
+    # would then find nothing and fail without a word. The TeX Live
+    # environment's wrappers come from the same store path as the Nix build's.
+    export PATH=${texEnv}/bin:${lib.makeBinPath [pkgs.coreutils pkgs.findutils pkgs.gnused pkgs.gnugrep pkgs.git pkgs.qpdf pkgs.jq]}:"''${PATH:-}"
 
     location="${
       if _sourceLocation == null
