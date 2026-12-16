@@ -205,7 +205,7 @@ The error lines, as the engine wrote them on the fixtures:
 On the consumer's poster, inside the kept failed build: 8 files unavailable,
 8 asked for, 0 other errors.
 
-Four things the checks caught that reading the code had not:
+Five things the checks caught that reading the code had not:
 
 - `find -size -1k` rounds up to whole KiB and so matches only empty files; a
   pointer is about 130 bytes. The bound is in bytes (`-4096c`).
@@ -219,6 +219,13 @@ Four things the checks caught that reading the code had not:
   list of documents, so the module's own app shadowed the document's without
   a word. The app list is built from the checked one, and a nix-unit test
   forces `apps` alone.
+- The report looked for each document's PDF under the document's name, while
+  the check build installs it under its own, and a bare `test` under `set -e`
+  ended the build without a word. Every fixture with the check on held one
+  blocked document, so a document that built never reached that line; the
+  first consumer to turn the check on did. A fixture with one entry of each
+  outcome is built by `checks.flake-check`, and each failure in the report
+  says what it found.
 
 ## Reserved seams
 
@@ -243,7 +250,7 @@ None.
 ## Task Breakdown
 
 One PR in this repository, tracked in **→ latex-utils#116**: the builder
-change, the app, the check, four checks and a nix-unit suite, this ADR, the
+change, the app, the check, five checks and a nix-unit suite, this ADR, the
 README and `ARCHITECTURE.md`. Consumer follow-up, in `jmmaloney4/garden`: bump
 the pin, turn on `flakeCheck`, delete the hand-written exclusion list, and
 close garden#3780 with the rule for authors.

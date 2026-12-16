@@ -9,7 +9,9 @@
 #
 # The program of a flake whose source path is known takes no arguments: from
 # inside a checkout it finds the source below the checkout's top directory.
-# That is run here too, with its controls.
+# That is run here too, with its controls. A relative output path, with a
+# directory and a space in it, is written where the caller is, not in the
+# scratch copy.
 {
   pkgs,
   # The in-place build program of a flake that declares the annexed fixture.
@@ -56,6 +58,15 @@ pkgs.runCommand "check-build-in-place" {
   has_image "$TMP/annex.pdf"
   [ "$(entries)" = "$before" ] || { echo "the source directory changed:" >&2; entries >&2; exit 1; }
   [ -L "$src/fig.png" ]
+
+  # A relative output path is relative to the directory the program is run in,
+  # not to the scratch copy the build runs in, and it may contain spaces.
+  elsewhere="$TMP/elsewhere"
+  mkdir -p "$elsewhere"
+  (cd "$elsewhere" && ${program} "$src" "out/my poster.pdf" > "$TMP/relative.path")
+  [ "$(tail -1 "$TMP/relative.path")" = "$elsewhere/out/my poster.pdf" ] || { echo "named another path:" >&2; cat "$TMP/relative.path" >&2; exit 1; }
+  has_image "$elsewhere/out/my poster.pdf"
+  [ -z "$(ls -A "$elsewhere/out" | grep -v '^my poster\.pdf$')" ]
 
   # Control: no object to read. The build fails and the last lines name the file
   # and the command that fetches it, from the repository root.

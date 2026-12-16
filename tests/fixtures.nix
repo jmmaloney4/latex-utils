@@ -13,6 +13,8 @@
 #   withAnnexedFigure  outputs of a flake that declares one document, `annexed-figure.pdf`,
 #                      with a figure git-annex stores; its flake check is on (ADR 017)
 #   withLfsPointer     the same for `lfs-pointer.pdf`, whose figure is a git-lfs pointer
+#   withFlakeCheck     the flake check over a document that builds, one that reads a file
+#                      a Nix build cannot see, and a notebook
 #   withReservedAppName outputs of a flake that declares `vscode-settings-custom.pdf`, a name
 #                      the module keeps for its own app; refused at evaluation
 #   withAnnexedFigureLocated the same document in a flake whose source path is known,
@@ -141,6 +143,33 @@ in {
       {
         name = "lfs-pointer.pdf";
         src = ./fixtures/lfs-pointer;
+      }
+    ];
+  };
+
+  # The flake check over one entry of each outcome: a document that builds, a
+  # document that reads a file a Nix build cannot see, and a notebook. The
+  # check succeeds and names only the second. tests/flakeCheckE2e.nix builds it
+  # (ADR 017). Its builds are those of withDocument, withAnnexedFigure and
+  # withNotebook.
+  withFlakeCheck = mkFixture {
+    systems = [system];
+    imports = [../modules/latex-utils.nix];
+    latex-utils.flakeCheck = true;
+    latex-utils.documents = [
+      {
+        name = "test.pdf";
+        src = minimalTexSrc;
+      }
+      {
+        name = "annexed-figure.pdf";
+        src = ./fixtures/annexed-figure;
+      }
+    ];
+    latex-utils.notebooks = [
+      {
+        name = "notebook-fixture.pdf";
+        src = fixtureNotebook;
       }
     ];
   };

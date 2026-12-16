@@ -310,11 +310,11 @@ with lib; let
     set -euo pipefail
     export PATH=${texEnv}/bin:${lib.makeBinPath [pkgs.coreutils pkgs.findutils pkgs.git pkgs.qpdf pkgs.jq]}:"$PATH"
 
-    location=${
+    location="${
       if _sourceLocation == null
       then ""
       else _sourceLocation
-    }
+    }"
     usage() {
       cat >&2 <<USAGE
     usage: nix run .#${packageName} -- [<source directory>] [<output PDF>]
@@ -331,7 +331,10 @@ with lib; let
       echo "The output defaults to ./result-${packageName}.pdf, in the current directory." >&2
     }
     [ "$#" -le 2 ] || { usage; exit 64; }
-    output="''${2:-$PWD/result-${packageName}.pdf}"
+    # A relative output path is relative to the directory this is run in, so it
+    # is made absolute here: the build itself runs in the scratch copy.
+    output="''${2:-result-${packageName}.pdf}"
+    case "$output" in /*) ;; *) output="$PWD/$output" ;; esac
     if [ "$#" -ge 1 ]; then
       sourceDir="''${1%/}"
     elif [ -n "$location" ]; then
@@ -501,6 +504,6 @@ in
           }}
           fi
         ''
-        else (finalizePdf.script {input = outputPath;})
+        else (finalizePdf.script {input = "output.pdf";})
       );
   }

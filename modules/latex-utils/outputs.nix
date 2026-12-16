@@ -127,7 +127,9 @@
   # "record" mode, so one whose source holds files a Nix build cannot see
   # (git-annex content) passes and is named in the report with those files,
   # while any other error still fails the build (ADR 017). The report is the
-  # check's output, so `nix flake check -L` prints it.
+  # check's output, so `nix flake check -L` prints it. Each failure here says
+  # what it found: a `test` on its own under `set -e` ends the build in
+  # silence.
   latexCheck = pkgs.runCommand "latex-check" {} ''
     set -euo pipefail
     mkdir -p "$out"
@@ -136,7 +138,7 @@
     ${lib.concatMapStrings (e:
       if e.kind == "notebooks"
       then ''
-        test -s "${e.build}"
+        test -s "${e.build}" || { echo "latex-utils: the build of '${e.fileName}' produced no PDF" >&2; exit 1; }
       ''
       else ''
         if [ -e "${e.check}/BLOCKED" ]; then
@@ -145,7 +147,9 @@
             sed 's/^/  /' "${e.check}/BLOCKED"
           } >> "$report"
         else
-          test -s "${e.check}/${e.fileName}"
+          # A check build's `$out` is a directory, and the PDF in it carries
+          # the build's name, not the document's.
+          test -s "${e.check}/${pdfFileName e.check.name}" || { echo "latex-utils: the check build of '${e.fileName}' produced no PDF and recorded nothing as blocking it" >&2; exit 1; }
         fi
       '')
     entries}

@@ -214,6 +214,10 @@
           inherit pkgs;
           report = fixtures.withLfsPointer.checks.${system}.latex;
         };
+        checks.flake-check = import ./tests/flakeCheckE2e.nix {
+          inherit pkgs;
+          report = fixtures.withFlakeCheck.checks.${system}.latex;
+        };
         checks.build-in-place = import ./tests/buildInPlaceE2e.nix {
           inherit pkgs;
           program = fixtures.withAnnexedFigure.apps.${system}.annexed-figure.program;

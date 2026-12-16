@@ -10,9 +10,11 @@ Description:
 Parameters (attribute set):
   input (string, required): path of the finished PDF in the build directory,
                             as a shell word (for example "output.pdf").
-  output (string, optional, default "$out"): where the finished PDF goes,
-                            as a shell word. A builder whose `$out` is a
-                            directory names the file inside it.
+  output (string, optional, default "$out"): where the finished PDF goes: a
+                            variable or a path, which the script puts in
+                            double quotes, so it may contain spaces. A
+                            builder whose `$out` is a directory names the
+                            file inside it.
 
 Returns:
   attrset with
@@ -57,6 +59,6 @@ Returns:
       echo "qpdf failed to rebuild the PDF with a deterministic /ID (exit $rc)" >&2
       exit "$rc"
     fi
-    mv finalize.deterministic.pdf ${output}
+    mv finalize.deterministic.pdf "${output}"
   '';
 }

@@ -57,12 +57,15 @@
   # a real flake passes to the module.
   located = fixtures.withAnnexedFigureLocated;
 
-  # The program starts with `location=`, the path it looks in below the top of
-  # the checkout; empty when it takes the source directory as its argument.
-  # What it then does with it is run by the check build-in-place.
+  # The program starts with `location="…"`, the path it looks in below the top
+  # of the checkout, or `location=""` when it takes the source directory as its
+  # argument. In double quotes, because a document's directory may have a
+  # space in its name. What the program then does with it is run by the check
+  # build-in-place.
+  locationLine = drv:
+    lib.findFirst (line: lib.hasPrefix "location=" line) "" (lib.splitString "\n" drv.buildInPlace.text);
   embeddedLocation = drv:
-    lib.removePrefix "location="
-    (lib.findFirst (line: lib.hasPrefix "location=" line) "" (lib.splitString "\n" drv.buildInPlace.text));
+    lib.removePrefix "location=\"" (lib.removeSuffix "\"" (locationLine drv));
 in {
   testSourceIsLocatedInsideTheFlake = {
     expr = annexed.build.passthru.sourceLocation;
@@ -72,6 +75,11 @@ in {
   testSourceOutsideTheFlakeHasNoLocation = {
     expr = processing.sourceLocation {src = pkgs.hello;};
     expected = null;
+  };
+
+  testTheLocationIsQuotedInTheProgram = {
+    expr = map locationLine [annexed.build annexedWithoutRoot.build];
+    expected = [''location="fixtures/annexed-figure"'' ''location=""''];
   };
 
   testPackageBuildKeepsItsName = {
