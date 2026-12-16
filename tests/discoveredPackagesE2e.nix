@@ -2,8 +2,13 @@
 # that nothing declares, must be in that document's build.
 #
 # The fixture declares no extraTexPackages and loads `braket`, which is not in
-# scheme-basic. The PDF must contain the text that only `\braket` typesets.
-# latexmk runs with -f, so the text is asserted rather than the exit code.
+# scheme-basic. The PDF must contain the marker, which the fixture typesets
+# only under `\ifdefined\braket`, so the text cannot appear unless the package
+# is defined.
+#
+# Measured both ways: with `mkDoc` back on the declared extras only, the
+# document build stops on `File 'braket.sty' not found` (latexmk exits
+# nonzero under -f) and this check fails with it.
 {
   pkgs,
   # The document package, built through the flake module rather than by
