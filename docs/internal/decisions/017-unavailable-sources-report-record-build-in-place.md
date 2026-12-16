@@ -87,9 +87,14 @@ those documents unchecked.
    same `latexmk`, with the document's own TeX Live environment. It finds the
    source from the checkout when `src` is inside the flake (`_sourceLocation`,
    derived from `self.outPath`): below the top-level directory of the git
-   checkout it is run in, which is where the flake is taken to be. It writes
-   `./result-<package>.pdf` by default, names it on its last output line, and
-   never writes to the tree.
+   checkout it is run in, which is where the flake is taken to be. A document
+   whose source is the flake's own directory, `src = ./.` as in the template,
+   is at `.`. It writes `./result-<package>.pdf` by default, names it on its
+   last output line, and never writes to the tree. The program names every
+   tool it runs. Its dates are the store build's: `SOURCE_DATE_EPOCH` defaults
+   to 315532800 and `TZ` to UTC, as in a build, and a value the caller set is
+   kept. So for a document that reads no file a Nix build cannot see, its
+   output is the store build's, byte for byte.
 
 5. **A document cannot take the module's own app name.** It would be
    shadowed in `apps`, as a package name is in `packages`; it is refused when
@@ -144,9 +149,10 @@ those documents unchecked.
     list gave.
   - The in-place build works from the main checkout and from linked worktrees,
     reads the content without changing the tree, and uses the document's own
-    TeX Live environment, so its output is the Nix build's output plus the
-    figures. It names every tool it runs, so a shell with no `sed` or `grep`
-    on `PATH` builds too.
+    TeX Live environment. For a document that reads no such file its output
+    is the store build's byte for byte, and otherwise that plus the figures;
+    `checks.build-in-place` compares the two. It names every tool it runs, so
+    a shell with no `sed` or `grep` on `PATH` builds too.
 - **Cons:**
   - The check is green while a document is unverified beyond "it builds with
     stand-ins". The report is the record; a consumer that needs those
@@ -160,6 +166,9 @@ those documents unchecked.
     until Alternative 3, or until those documents are left out by hand.
   - The in-place build is impure by nature: it reads the working tree and the
     repository's object stores, and it needs the content to be there.
+  - A document that prints `\today` shows the store build's date, 1 January
+    1980, not the day of the run. A caller who wants another date sets
+    `SOURCE_DATE_EPOCH`, as for a store build.
   - The error lines the builder matches are the engine's wording, measured on
     lualatex: the missing-file line, `File` followed by the name between a
     backtick and an apostrophe, and the `(file …)` line. An engine that
@@ -176,19 +185,21 @@ those documents unchecked.
 
 Invalid states and where each land:
 
-| Input or state                                                                      | Tier                                                                                  |
-| ----------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
-| A source with a file whose content is outside the tree                              | allowed; only LaTeX reading it matters                                                |
-| LaTeX reads such a file, package build                                              | fails, with the files, the reason and `nix run .#<package>`                           |
-| LaTeX reads such a file, check build                                                | passes when the document builds with stand-ins; `BLOCKED` names the files             |
-| The engine stopped without a PDF after reading such a file                          | the same: the run with stand-ins decides                                              |
-| A misspelt figure name in a document that also has annexed ones                     | check fails; a missing-file error for a file whose content is present is a real error |
-| A blocked document with an error the TeX log does not show, a broken `.bib`         | check fails, and prints what the tool wrote                                           |
-| The content is not in the checkout, in-place build                                  | fails, and names `git annex get -- <path>` or `git lfs pull --include="<path>"`       |
-| In-place build with no source directory, outside a checkout or in one that lacks it | exits 64 or 66 before building anything, and says which                               |
-| In-place build run from an empty environment, with no `PATH`                        | builds; the program names every tool it runs, and borrows none                        |
-| A document named after the module's own app                                         | cannot be written; refused when the app list is first forced                          |
-| `unavailableSources` set to anything but `fail` or `record`                         | refused when the builder is evaluated                                                 |
+| Input or state                                                                      | Tier                                                                                                              |
+| ----------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| A source with a file whose content is outside the tree                              | allowed; only LaTeX reading it matters                                                                            |
+| LaTeX reads such a file, package build                                              | fails, with the files, the reason and `nix run .#<package>`                                                       |
+| LaTeX reads such a file, check build                                                | passes when the document builds with stand-ins; `BLOCKED` names the files                                         |
+| The engine stopped without a PDF after reading such a file                          | the same: the run with stand-ins decides                                                                          |
+| A misspelt figure name in a document that also has annexed ones                     | check fails; a missing-file error for a file whose content is present is a real error                             |
+| A blocked document with an error the TeX log does not show, a broken `.bib`         | check fails, and prints what the tool wrote                                                                       |
+| The content is not in the checkout, in-place build                                  | fails, and names `git annex get -- <path>` or `git lfs pull --include="<path>"`                                   |
+| In-place build with no source directory, outside a checkout or in one that lacks it | exits 64 or 66 before building anything, and says which                                                           |
+| In-place build run from an empty environment, with no `PATH`                        | builds; the program names every tool it runs, and borrows none                                                    |
+| A document whose source is the flake's own directory, `src = ./.`                   | located at `.`; the program builds from the top of the checkout and names a file to fetch without a leading slash |
+| In-place build on a machine in another zone, with another date set                  | the store build's bytes by default (`SOURCE_DATE_EPOCH` 315532800, `TZ` UTC); the caller's values are kept        |
+| A document named after the module's own app                                         | cannot be written; refused when the app list is first forced                                                      |
+| `unavailableSources` set to anything but `fail` or `record`                         | refused when the builder is evaluated                                                                             |
 
 ## Technical Details
 
@@ -240,7 +251,7 @@ review, second round; confirmed with the second run's verdict ignored). An
 image stand-in serves every image name: TeX tells an image by its content, so a
 blank PNG loads as `photo.jpg` and as `diag.pdf`.
 
-Six things the checks caught that reading the code had not:
+Seven things the checks caught that reading the code had not:
 
 - `find -size -1k` rounds up to whole KiB and so matches only empty files; a
   pointer is about 130 bytes. The bound is in bytes (`-4096c`).
@@ -270,6 +281,17 @@ Six things the checks caught that reading the code had not:
   the check now starts from an empty environment (`env -i`). Measured with
   the check changed and the program not: `find: 'grep': No such file or directory`, then `libpng error: Not a PNG file`; with `gnused` and
   `gnugrep` on the program's own `PATH`: passes.
+- Defaulting `SOURCE_DATE_EPOCH` made two in-place runs agree and still left
+  the PDF different from the store build's. The comparison in
+  `checks.build-in-place` showed why: the same instant, written
+  `D:19791231180000-06'00'` in the machine's zone where the store build has
+  `D:19800101000000Z`. A build's clock is UTC, so `TZ` is defaulted to UTC.
+
+The review of latex-utils#117 found two more, which the checks had not because
+no fixture had its source at the flake's root: `sourceLocation` gave `null` for
+`src = ./.`, the template's shape, so the program asked for a source directory
+and said it was not inside the flake; and from the root a file to fetch was
+named `/fig.png`. A fixture with that shape covers both.
 
 ## Reserved seams
 

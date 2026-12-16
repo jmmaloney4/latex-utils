@@ -19,6 +19,8 @@
 #                      the module keeps for its own app; refused at evaluation
 #   withAnnexedFigureLocated the same document in a flake whose source path is known,
 #                      so its in-place build finds the source in the checkout
+#   withAnnexedFigureAtRoot the same document in a flake whose own directory is the
+#                      source (`src = ./.`, as in the template)
 #   mkFixtureAs        `self: moduleConfig: outputs` -- like mkFixture, for a `self` the test supplies
 #   mkFixture          `moduleConfig: outputs` -- for a test that genuinely needs a
 #                      bespoke flake-parts configuration; every call is a fresh
@@ -197,6 +199,22 @@ in {
   # tests/unavailableSources.nix reads where it will look, and the check
   # build-in-place runs its program with no arguments.
   withAnnexedFigureLocated = mkFixtureAs (harnessSelf // {outPath = toString ./.;}) {
+    systems = [system];
+    imports = [../modules/latex-utils.nix];
+    latex-utils.documents = [
+      {
+        name = "annexed-figure.pdf";
+        src = ./fixtures/annexed-figure;
+      }
+    ];
+  };
+
+  # The same document in a flake whose own directory is the source, which is
+  # what `src = ./.` gives: the template's shape. Here that directory stands in
+  # for the flake's root, so the source is located at ".". tests/unavailableSources.nix
+  # reads the location, and the check build-in-place runs its program with no
+  # arguments from the top of a checkout.
+  withAnnexedFigureAtRoot = mkFixtureAs (harnessSelf // {outPath = toString ./fixtures/annexed-figure;}) {
     systems = [system];
     imports = [../modules/latex-utils.nix];
     latex-utils.documents = [

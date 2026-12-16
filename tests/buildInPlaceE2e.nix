@@ -18,6 +18,17 @@
 # and `grep` from the caller's PATH, which a NixOS container's default
 # directories do not have: the git-lfs pointers were never replaced, and the
 # build failed with the engine's error instead of naming the fetch command.
+#
+# Two in-place runs give the same bytes, and for a document that reads no such
+# file the bytes are the store build's: the build takes its date from
+# SOURCE_DATE_EPOCH and its clock from TZ, as a store build does, unless the
+# caller sets them. With only the first, the same instant is written in the
+# machine's zone (`D:19791231180000-06'00'` where the store build writes
+# `D:19800101000000Z`).
+#
+# Last, the source is the checkout itself, as for `src = ./.` in the template:
+# the program finds it at the top of the checkout, and names a file to fetch
+# from the repository root.
 {
   pkgs,
   # The in-place build program of a flake that declares the annexed fixture.
@@ -25,6 +36,14 @@
   # The same program of a flake whose source path is known to the module, so
   # it looks for the source by itself.
   locatedProgram,
+  # The same program of a flake whose own directory is the source (`src = ./.`,
+  # as in the template).
+  rootProgram,
+  # A document that reads no such file: its source, its in-place program, and
+  # the PDF of its store build.
+  plainSource,
+  plainProgram,
+  plainPdf,
 }:
 pkgs.runCommand "check-build-in-place" {
   nativeBuildInputs = [pkgs.git pkgs.poppler-utils];
@@ -65,6 +84,23 @@ pkgs.runCommand "check-build-in-place" {
   has_image "$TMP/annex.pdf"
   [ "$(entries)" = "$before" ] || { echo "the source directory changed:" >&2; entries >&2; exit 1; }
   [ -L "$src/fig.png" ]
+
+  # Two in-place runs give the same bytes.
+  empty ${program} "$src" "$TMP/again.pdf" > /dev/null
+  cmp "$TMP/annex.pdf" "$TMP/again.pdf" || { echo "two in-place runs gave different bytes" >&2; exit 1; }
+
+  # A document that reads no such file: the in-place build gives the store
+  # build's bytes. A caller who sets SOURCE_DATE_EPOCH gets another date.
+  plain="$TMP/plain"
+  mkdir -p "$plain"
+  cp ${plainSource}/main.tex "$plain/main.tex"
+  empty ${plainProgram} "$plain" "$TMP/plain.pdf" > /dev/null
+  cmp "$TMP/plain.pdf" ${plainPdf} || { echo "the in-place build differs from the store build" >&2; exit 1; }
+  env -i SOURCE_DATE_EPOCH=1000000000 ${plainProgram} "$plain" "$TMP/dated.pdf" > /dev/null
+  if cmp -s "$TMP/plain.pdf" "$TMP/dated.pdf"; then
+    echo "SOURCE_DATE_EPOCH changed nothing" >&2
+    exit 1
+  fi
 
   # A relative output path is relative to the directory the program is run in,
   # not to the scratch copy the build runs in, and it may contain spaces.
@@ -143,6 +179,42 @@ pkgs.runCommand "check-build-in-place" {
   fi
   grep -q 'no source directory at' "$TMP/nosource.log"
   [ -z "$(ls -A "$TMP/other" | grep -v '^\.git$')" ]
+
+  # The source is the checkout itself, as for `src = ./.`. The program finds it
+  # at the top of the checkout, and a file to fetch is named from the
+  # repository root: no leading slash.
+  atRoot="$TMP/at-root"
+  mkdir -p "$atRoot"
+  git -C "$atRoot" init -q
+  mkdir -p "$atRoot/.git/annex/objects/$(dirname "$key")"
+  cp image.png "$atRoot/.git/annex/objects/$key"
+  cp ${./fixtures/annexed-figure/main.tex} "$atRoot/main.tex"
+  ln -s ".git/annex/objects/$key" "$atRoot/fig.png"
+  (cd "$atRoot" && empty ${rootProgram}) > "$TMP/root.path"
+  written="$(tail -1 "$TMP/root.path")"
+  [ "$written" = "$atRoot/result-annexed-figure.pdf" ] || { echo "wrote to $written, not the top of the checkout" >&2; exit 1; }
+  has_image "$written"
+  [ -L "$atRoot/fig.png" ]
+
+  # Controls: no object to read. The command names the file from the root.
+  rm "$atRoot/.git/annex/objects/$key"
+  if (cd "$atRoot" && empty ${rootProgram} > "$TMP/fail4.log" 2>&1); then
+    echo "built a PDF without the figure's content" >&2
+    exit 1
+  fi
+  grep -Fq 'git annex get -- "fig.png"' "$TMP/fail4.log" || { echo "no fetch command from the root:" >&2; cat "$TMP/fail4.log" >&2; exit 1; }
+  if grep -Fq 'get -- "/' "$TMP/fail4.log"; then
+    echo "the fetch command names an absolute path:" >&2
+    grep -F 'get --' "$TMP/fail4.log" >&2
+    exit 1
+  fi
+  rm "$atRoot/fig.png"
+  printf '%s\n' 'version https://git-lfs.github.com/spec/v1' "oid sha256:$oid" 'size 73' > "$atRoot/fig.png"
+  if (cd "$atRoot" && empty ${rootProgram} > "$TMP/fail5.log" 2>&1); then
+    echo "built a PDF from a pointer" >&2
+    exit 1
+  fi
+  grep -Fq 'git lfs pull --include="fig.png"' "$TMP/fail5.log" || { echo "no fetch command from the root:" >&2; cat "$TMP/fail5.log" >&2; exit 1; }
 
   touch $out
 ''

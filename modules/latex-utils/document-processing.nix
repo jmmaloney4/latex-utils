@@ -143,11 +143,17 @@
   # Path of a document's `src` inside the flake that declares it, or null when
   # `src` is not below the flake root (a store path, another flake, a
   # derivation): then the in-place build takes the source directory as its
-  # argument instead of finding it in the checkout.
+  # argument instead of finding it in the checkout. A document whose source is
+  # the flake's own directory, `src = ./.`, as in the template, is located at
+  # ".".
   sourceLocation = doc: let
     source = toString doc.src;
   in
-    if flakeRoot != null && lib.hasPrefix "${flakeRoot}/" source
+    if flakeRoot == null
+    then null
+    else if source == flakeRoot
+    then "."
+    else if lib.hasPrefix "${flakeRoot}/" source
     then lib.removePrefix "${flakeRoot}/" source
     else null;
 in {

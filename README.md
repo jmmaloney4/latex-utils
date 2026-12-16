@@ -437,9 +437,10 @@ changes your checkout:
   the command below. A PDF with empty boxes is not treated as a build.
 - `nix run .#<package> -- [<source directory>] [<output PDF>]` builds the same
   document from the working tree, reading the content from the repository. It
-  finds the source in the checkout when `src` is inside the flake, and writes
-  `./result-<package>.pdf`. Nothing in the tree is written, and nothing is
-  needed from your `PATH`.
+  finds the source in the checkout when `src` is inside the flake (including
+  `src = ./.`), and writes `./result-<package>.pdf`. Nothing in the tree is
+  written, and nothing is needed from your `PATH`. Its dates are the Nix
+  build's; set `SOURCE_DATE_EPOCH` for another.
 - `nix flake check` (with `latex-utils.flakeCheck = true`) builds every
   document. One that reads such a file passes and is named in the check's
   report with the files; any other error in it still fails the check.

@@ -21,8 +21,9 @@ Parameters (passed as an attribute set):
   inputFile (string, optional, default: "main.tex"):
     The main TeX file (relative to `workingDirectory`) to be compiled.
   outputPath (string, optional, default: "output.pdf"):
-    The expected name of the PDF file produced by `latexmk` (relative to `workingDirectory`).
-    This file will be moved to `$out`.
+    For a caller that passes its own `buildPhase`, which may read it. The default
+    build pins latexmk's job name, so it always writes `output.pdf` whatever this
+    says, and the default install phase finalizes that file.
   extraTexPackages (attrset, list, or function, optional, default: []):
     Additional TeX Live packages to include. Can be:
     - A list of package name strings (e.g., ["amsmath" "xcolor"])
@@ -356,7 +357,9 @@ with lib; let
     Nix build. Content that a Nix build cannot see (git-annex and git-lfs files)
     is read from the repository, so the result is the complete document.
     USAGE
-      if [ -n "$location" ]; then
+      if [ "$location" = "." ]; then
+        echo "The source directory defaults to the checkout itself." >&2
+      elif [ -n "$location" ]; then
         echo "The source directory defaults to <checkout>/$location." >&2
       else
         echo "Pass the source directory: this one is not inside the flake that builds it." >&2
@@ -397,13 +400,13 @@ with lib; let
       objects="$(cd "$top" && git rev-parse --git-common-dir 2>/dev/null || true)"
       case "$objects" in /*) ;; *) objects="$top/$objects" ;; esac
     fi
-    # Path of the source directory from the repository root, for the fetch
-    # commands. Empty when the source is not below the root, or there is no
-    # repository.
+    # Path of the source directory from the repository root, with its trailing
+    # slash, for the fetch commands; so it is empty when the source is the root
+    # itself, is not below the root, or there is no repository.
     fromRoot=""
     if [ -n "$top" ]; then
       fromRoot="''${sourceDir#"$top"/}"
-      [ "$fromRoot" = "$sourceDir" ] && fromRoot=""
+      if [ "$fromRoot" = "$sourceDir" ]; then fromRoot=""; else fromRoot="$fromRoot/"; fi
     fi
     unfetchedAnnex="$work/unfetched-annex"
     unfetchedLfs="$work/unfetched-lfs"
@@ -440,6 +443,13 @@ with lib; let
     done < <(find "$copy" -type f -size -4096c -exec grep -lE '^version https://git-lfs\.github\.com/spec/v1' {} +)
 
     export HOME="$work/home"
+    # The store build's dates are the same on every machine: a build's clock
+    # is UTC, and SOURCE_DATE_EPOCH is 315532800, which stdenv's setup falls
+    # back to and leaves alone when the caller set it. The same here, so the
+    # PDF is the store build's plus the files it could not read, and two runs
+    # give the same bytes. A caller who sets either variable gets that date.
+    export SOURCE_DATE_EPOCH="''${SOURCE_DATE_EPOCH:-315532800}"
+    export TZ="''${TZ:-UTC}"
     mkdir -p "$HOME"
     ${texSetup}
     cd "$copy/${workingDirectory}"
@@ -451,18 +461,20 @@ with lib; let
     if [ "$status" -ne 0 ]; then
       if [ -s "$unfetchedAnnex" ]; then
         echo "latex-utils: this repository has no content for these git-annex files. Fetch it and build again:" >&2
-        while IFS= read -r file; do echo "  git annex get -- \"$fromRoot/$file\"" >&2; done < "$unfetchedAnnex"
+        while IFS= read -r file; do echo "  git annex get -- \"$fromRoot$file\"" >&2; done < "$unfetchedAnnex"
       fi
       if [ -s "$unfetchedLfs" ]; then
         echo "latex-utils: these git-lfs files are still pointers here. Fetch their content and build again:" >&2
-        while IFS= read -r file; do echo "  git lfs pull --include=\"$fromRoot/$file\"" >&2; done < "$unfetchedLfs"
+        while IFS= read -r file; do echo "  git lfs pull --include=\"$fromRoot$file\"" >&2; done < "$unfetchedLfs"
       fi
       exit "$status"
     fi
 
     mkdir -p "$(dirname "$output")"
+    # The file latexmk wrote, which is `output.pdf` whatever `outputPath` says:
+    # the command above pins the job name, as the store build's does.
     ${finalizePdf.script {
-      input = outputPath;
+      input = "output.pdf";
       output = "$output";
     }}
     echo "$output"

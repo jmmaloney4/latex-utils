@@ -132,6 +132,27 @@ in {
     };
   };
 
+  # A document whose source is the flake's own directory, `src = ./.`, as in
+  # the template, is located at "." and its program says so. Without this the
+  # location was null, and the template's document was reported as "not inside
+  # the flake that builds it" (latex-utils#117 review).
+  testADocumentAtTheFlakeRootIsLocatedThere = {
+    expr = let
+      doc = fixtures.withAnnexedFigureAtRoot.packages.${system}.annexed-figure;
+    in {
+      unit = processing.sourceLocation {src = ./.;};
+      recorded = doc.passthru.sourceLocation;
+      program = embeddedLocation doc;
+      says = lib.hasInfix "The source directory defaults to the checkout itself." doc.buildInPlace.text;
+    };
+    expected = {
+      unit = ".";
+      recorded = ".";
+      program = ".";
+      says = true;
+    };
+  };
+
   # Both engine shapes classify the same way, so both get the same treatment
   # here: one check build each.
   testLfsDocumentAlsoGetsACheckBuild = {

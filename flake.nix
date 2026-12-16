@@ -90,6 +90,16 @@
           inherit pkgs system;
           inputs = flakeInputs;
         };
+        # A document called through the library with an `outputPath` that names
+        # another file than the one latexmk writes, because the build pins the
+        # job name. The module has no such option, so this goes to the builder
+        # directly. checks.build-in-place builds it in place and compares the
+        # result with its store build.
+        namedOutput = import ./lib/mkLatexPdfDocument.nix {inherit pkgs lib;} {
+          name = "test.pdf";
+          src = fixtures.withDocument.packages.${system}.test.src;
+          outputPath = "named.pdf";
+        };
       in {
         flake-root = {
           projectRootFile = "flake.nix";
@@ -242,6 +252,14 @@
           inherit pkgs;
           program = fixtures.withAnnexedFigure.apps.${system}.annexed-figure.program;
           locatedProgram = fixtures.withAnnexedFigureLocated.apps.${system}.annexed-figure.program;
+          rootProgram = fixtures.withAnnexedFigureAtRoot.apps.${system}.annexed-figure.program;
+          # A document with no file a Nix build cannot see, built through the
+          # library with an `outputPath` that names another file than the one
+          # latexmk writes (the module has no such option). Its in-place output
+          # is compared with its store build's.
+          plainSource = namedOutput.src;
+          plainProgram = "${namedOutput.buildInPlace}/bin/test";
+          plainPdf = namedOutput;
         };
         # treefmt config is managed by jackpkgs.fmt module
         # alejandra and latexindent are enabled by default
