@@ -387,8 +387,22 @@ with lib; let
     work="$(mktemp -d)"
     trap 'rm -rf "$work"' EXIT
     copy="$work/source"
-    # A clone where the file system can make one, which is most of the copy on APFS.
-    cp -Rc "$sourceDir" "$copy" 2>/dev/null || { rm -rf "$copy"; cp -R "$sourceDir" "$copy"; }
+    mkdir "$copy"
+    # Everything in the source, entry by entry, but not `.git`: a source that
+    # is a repository's own directory would otherwise copy its whole object
+    # store. The annex and git-lfs objects are read from the repository below,
+    # not from the copy. A clone where the file system can make one, which on
+    # APFS is most of the copy, and elsewhere a plain copy. Links are copied as
+    # links, so an annex link stays one.
+    for entry in "$sourceDir"/* "$sourceDir"/.[!.]* "$sourceDir"/..?*; do
+      [ -e "$entry" ] || [ -L "$entry" ] || continue
+      name="$(basename "$entry")"
+      [ "$name" = ".git" ] && continue
+      if ! cp -RcP "$entry" "$copy/" 2>/dev/null; then
+        rm -rf "$copy/$name"
+        cp -RP "$entry" "$copy/"
+      fi
+    done
 
     # Content git keeps outside the tracked tree is found again in the copy,
     # each file by what the checkout still knows about it: a git-annex link by

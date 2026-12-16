@@ -183,13 +183,20 @@ pkgs.runCommand "check-build-in-place" {
   # The source is the checkout itself, as for `src = ./.`. The program finds it
   # at the top of the checkout, and a file to fetch is named from the
   # repository root: no leading slash.
+  # `.git` is left out of the copy: a source that is a repository's own
+  # directory would copy its whole object store otherwise. A file there that
+  # cannot be read makes the copy fail if it is attempted.
   atRoot="$TMP/at-root"
   mkdir -p "$atRoot"
   git -C "$atRoot" init -q
-  mkdir -p "$atRoot/.git/annex/objects/$(dirname "$key")"
+  mkdir -p "$atRoot/.git/annex/objects/$(dirname "$key")" "$atRoot/.git/unreadable"
   cp image.png "$atRoot/.git/annex/objects/$key"
+  : > "$atRoot/.git/unreadable/x"
+  chmod 000 "$atRoot/.git/unreadable/x"
   cp ${./fixtures/annexed-figure/main.tex} "$atRoot/main.tex"
   ln -s ".git/annex/objects/$key" "$atRoot/fig.png"
+  mkdir -p "$atRoot/sub"
+  printf '%s\n' 'subdirectory' > "$atRoot/sub/note.txt"
   (cd "$atRoot" && empty ${rootProgram}) > "$TMP/root.path"
   written="$(tail -1 "$TMP/root.path")"
   [ "$written" = "$atRoot/result-annexed-figure.pdf" ] || { echo "wrote to $written, not the top of the checkout" >&2; exit 1; }
