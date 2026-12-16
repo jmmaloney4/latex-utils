@@ -89,7 +89,18 @@
       flakeCheck = lib.mkOption {
         type = lib.types.bool;
         default = false;
-        description = "Whether to enable a flake check that rebuilds all PDFs";
+        description = ''
+          Whether to add a flake check, `checks.<system>.latex`, that builds
+          every document and notebook.
+
+          A LaTeX document that reads a file a Nix build cannot see does not
+          fail the check: git-annex and git-lfs keep the content of a file
+          outside the tracked tree, and the store copy of the source holds a
+          link that points at nothing, or a pointer. The check's output,
+          `report`, names the document and the files; any other error in it
+          still fails the build. Build such a document with
+          `nix run .#<package>`, which reads it from the working tree.
+        '';
       };
 
       latexmk = {

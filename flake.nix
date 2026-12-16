@@ -90,6 +90,16 @@
           inherit pkgs system;
           inputs = flakeInputs;
         };
+        # A document called through the library with an `outputPath` that names
+        # another file than the one latexmk writes, because the build pins the
+        # job name. The module has no such option, so this goes to the builder
+        # directly. checks.build-in-place builds it in place and compares the
+        # result with its store build.
+        namedOutput = import ./lib/mkLatexPdfDocument.nix {inherit pkgs lib;} {
+          name = "test.pdf";
+          src = fixtures.withDocument.packages.${system}.test.src;
+          outputPath = "named.pdf";
+        };
       in {
         flake-root = {
           projectRootFile = "flake.nix";
@@ -171,6 +181,9 @@
               discoveredPackagesReachDocuments = import ./tests/discoveredPackagesReachDocuments.nix {
                 inherit pkgs lib;
               };
+              unavailableSources = import ./tests/unavailableSources.nix {
+                inherit pkgs lib system fixtures;
+              };
             }
             // (import ./tests/testModuleLevel.nix {inherit pkgs lib;})
             // (import ./tests/moduleOptions.nix {inherit pkgs lib;})
@@ -195,6 +208,58 @@
         checks.discovered-packages-e2e = import ./tests/discoveredPackagesE2e.nix {
           inherit pkgs;
           pdf = fixtures.withDiscoveredOnly.packages.${system}.discovered-only;
+        };
+        # A file a Nix build cannot see (git-annex and git-lfs content): the
+        # helpers on written logs, the flake check on the engine's own error
+        # lines, and the in-place build against a repository made in the test
+        # (ADR 017).
+        checks.unavailable-sources = import ./tests/unavailableSourcesCheck.nix {
+          inherit pkgs;
+        };
+        checks.annexed-figure = import ./tests/annexedFigureE2e.nix {
+          inherit pkgs;
+          report = fixtures.withAnnexedFigure.checks.${system}.latex;
+        };
+        checks."lfs-pointer" = import ./tests/lfsPointerE2e.nix {
+          inherit pkgs;
+          report = fixtures.withLfsPointer.checks.${system}.latex;
+        };
+        checks.flake-check = import ./tests/flakeCheckE2e.nix {
+          inherit pkgs;
+          report = fixtures.withFlakeCheck.checks.${system}.latex;
+        };
+        # What "record" mode refuses: a document that reads a file a Nix build
+        # cannot see and has an error of its own. The "record" build of the
+        # broken-bibliography fixture must fail (ADR 017).
+        checks."blocked-with-other-errors" = import ./tests/blockedWithOtherErrorsE2e.nix {
+          inherit pkgs;
+          check = let
+            p = import ./modules/latex-utils/document-processing.nix {
+              inherit pkgs lib;
+              documents = [
+                {
+                  name = "annexed-broken-bib.pdf";
+                  src = ./tests/fixtures/annexed-broken-bib;
+                }
+              ];
+              notebooks = [];
+              moduleExtraTexPackages = [];
+            };
+          in
+            (p.mkDoc (builtins.head p.processedDocuments)).check;
+        };
+        checks.build-in-place = import ./tests/buildInPlaceE2e.nix {
+          inherit pkgs;
+          program = fixtures.withAnnexedFigure.apps.${system}.annexed-figure.program;
+          locatedProgram = fixtures.withAnnexedFigureLocated.apps.${system}.annexed-figure.program;
+          rootProgram = fixtures.withAnnexedFigureAtRoot.apps.${system}.annexed-figure.program;
+          # A document with no file a Nix build cannot see, built through the
+          # library with an `outputPath` that names another file than the one
+          # latexmk writes (the module has no such option). Its in-place output
+          # is compared with its store build's.
+          plainSource = namedOutput.src;
+          plainProgram = "${namedOutput.buildInPlace}/bin/test";
+          plainPdf = namedOutput;
         };
         # treefmt config is managed by jackpkgs.fmt module
         # alejandra and latexindent are enabled by default

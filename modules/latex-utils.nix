@@ -2,6 +2,7 @@
   config,
   lib,
   flake-parts-lib,
+  self,
   ...
 }: let
   # Import type definitions
@@ -37,10 +38,16 @@ in {
       system,
       ...
     }: let
-      # Import document processing logic
+      # Import document processing logic. A fixture can evaluate this module
+      # with a `self` that has no source path; then no document has a location
+      # in a checkout and its in-place build asks for the source directory.
       documentProcessing = import ./latex-utils/document-processing.nix {
         inherit pkgs lib documents notebooks moduleExtraTexPackages moduleCommonAdditionalSources;
         engine = engine;
+        flakeRoot =
+          if self ? outPath
+          then toString self.outPath
+          else null;
       };
 
       # Import TeX environment creation

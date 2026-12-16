@@ -43,7 +43,7 @@
   # The TeX Live environment is the build input that knows which TeX Live
   # packages it was asked for; `includedTeXPackages` lists them by `pname`.
   included = processed: let
-    drv = processing.mkDoc processed;
+    drv = (processing.mkDoc processed).build;
     texEnv = lib.findFirst (d: (d.passthru or {}) ? includedTeXPackages) null drv.nativeBuildInputs;
   in
     map (p: p.pname) texEnv.passthru.includedTeXPackages;

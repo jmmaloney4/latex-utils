@@ -52,8 +52,12 @@
   defaultOutputs = mkModuleOutputs {};
 
   # Fake builders that don't try to build anything. Like the real ones,
-  # `mkDoc` gets a processed-document record, `mkNotebook` the notebook itself.
-  fakeMkDoc = processed: pkgs.runCommand "${processed.doc.name}" {} "echo ${processed.doc.name} > $out";
+  # `mkDoc` gets a processed-document record and returns its builds, and
+  # `mkNotebook` gets the notebook itself.
+  fakeMkDoc = processed: {
+    build = pkgs.runCommand "${processed.doc.name}" {} "echo ${processed.doc.name} > $out";
+    check = pkgs.runCommand "check-${processed.doc.name}" {} "echo ${processed.doc.name} > $out";
+  };
   fakeMkNotebook = nb: pkgs.runCommand "${nb.name}" {} "echo ${nb.name} > $out";
 
   # Call outputs.nix with a fake config that provides config.latex-utils.vscodeShell
@@ -135,9 +139,10 @@
     moduleCommonAdditionalSources = [moduleSharedSource];
   };
 
-  composedSourceDrv = composedSourceOutputs.documentProcessing.mkDoc (
-    builtins.head composedSourceOutputs.documentProcessing.processedDocuments
-  );
+  composedSourceDrv =
+    (composedSourceOutputs.documentProcessing.mkDoc (
+      builtins.head composedSourceOutputs.documentProcessing.processedDocuments
+    )).build;
 in {
   # --- flakeCheck option ---
 

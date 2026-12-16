@@ -6,6 +6,9 @@
   moduleExtraTexPackages,
   moduleCommonAdditionalSources ? [],
   engine ? "lualatex",
+  # Store path of the flake that declares the documents, when known. It is
+  # what tells a document's in-place build where its source sits in a checkout.
+  flakeRoot ? null,
 }: let
   # Import helpers
   findLatexFiles = import ../../lib/findLatexFiles.nix {inherit pkgs lib;};
@@ -136,6 +139,23 @@
     // allDiscoveredPackages
     // allExtraPackagesAttrs
     // allNotebookExtraPackagesAttrs;
+
+  # Path of a document's `src` inside the flake that declares it, or null when
+  # `src` is not below the flake root (a store path, another flake, a
+  # derivation): then the in-place build takes the source directory as its
+  # argument instead of finding it in the checkout. A document whose source is
+  # the flake's own directory, `src = ./.`, as in the template, is located at
+  # ".".
+  sourceLocation = doc: let
+    source = toString doc.src;
+  in
+    if flakeRoot == null
+    then null
+    else if source == flakeRoot
+    then "."
+    else if lib.hasPrefix "${flakeRoot}/" source
+    then lib.removePrefix "${flakeRoot}/" source
+    else null;
 in {
   inherit
     processedDocuments
@@ -144,6 +164,7 @@ in {
     allExtraPackagesAttrs
     unifiedAdditionalPackages
     moduleExtraPackagesNormalized
+    sourceLocation
     ;
 
   # Creates a document package from its processed record. It takes the record,
@@ -155,8 +176,13 @@ in {
   # environment depends on what the scan finds. A root that is a derivation is
   # then realised at evaluation time, which an evaluation that cannot build (a
   # sandboxed test) cannot do.
-  mkDoc = processedDoc:
-    (pkgs.callPackage ../../lib/mkLatexPdfDocument.nix {}) (processedDoc.doc
+  #
+  # `check` builds the same document in "record" mode for the flake check: a
+  # file LaTeX reads whose content a Nix build cannot see (git-annex and
+  # git-lfs files) is recorded instead of failing the build (ADR 017).
+  mkDoc = processedDoc: let
+    builderArgs =
+      processedDoc.doc
       // {
         # Already normalized, so the builder neither normalizes nor scans.
         # A raw `extraTexPackages` on the document reaches the builder too and
@@ -164,7 +190,16 @@ in {
         _preNormalizedExtraPackages = processedDoc.packages;
         _additionalTexInputs = processedDoc.additionalSourceRoots;
         engine = engine;
+        _sourceLocation = sourceLocation processedDoc.doc;
+      };
+  in {
+    build = (pkgs.callPackage ../../lib/mkLatexPdfDocument.nix {}) builderArgs;
+    check = (pkgs.callPackage ../../lib/mkLatexPdfDocument.nix {}) (builderArgs
+      // {
+        name = "check-${processedDoc.doc.name}";
+        unavailableSources = "record";
       });
+  };
 
   # Helper function to create notebook packages
   mkNotebook = nb:

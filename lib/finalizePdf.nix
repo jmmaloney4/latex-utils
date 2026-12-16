@@ -10,19 +10,27 @@ Description:
 Parameters (attribute set):
   input (string, required): path of the finished PDF in the build directory,
                             as a shell word (for example "output.pdf").
+  output (string, optional, default "$out"): where the finished PDF goes: a
+                            variable or a path, which the script puts in
+                            double quotes, so it may contain spaces. A
+                            builder whose `$out` is a directory names the
+                            file inside it.
 
 Returns:
   attrset with
     nativeBuildInputs: tools the script needs (qpdf, jq); add them to the
                        derivation.
     script: shell text for an install phase. Rewrites `input` and moves the
-            result to `$out`, so `$out` is the PDF file itself, not a
-            directory.
+            result to `output`, so by default `$out` is the PDF file itself,
+            not a directory.
 */
 {pkgs}: {
   nativeBuildInputs = [pkgs.qpdf pkgs.jq];
 
-  script = {input}: ''
+  script = {
+    input,
+    output ? "$out",
+  }: ''
     # The engine bakes build entropy (wall clock + file metadata) into the
     # trailer /ID, which is the only byte-level difference between two
     # otherwise identical builds (#58). Dates are already pinned (stdenv
@@ -51,6 +59,6 @@ Returns:
       echo "qpdf failed to rebuild the PDF with a deterministic /ID (exit $rc)" >&2
       exit "$rc"
     fi
-    mv finalize.deterministic.pdf $out
+    mv finalize.deterministic.pdf "${output}"
   '';
 }

@@ -55,9 +55,12 @@
       moduleExtraTexPackages = [];
       inherit (t) unifiedTexEnv ltexLsWrapped unifiedTexShell latexmkWrapper;
     };
-    # Like the real builders: `mkDoc` gets a processed-document record,
-    # `mkNotebook` the notebook itself.
-    fakeDoc = processed: pkgs.runCommand processed.doc.name {} "echo ${processed.doc.name} > $out";
+    # Like the real builders: `mkDoc` gets a processed-document record and
+    # returns its builds, `mkNotebook` gets the notebook itself.
+    fakeDoc = processed: {
+      build = pkgs.runCommand processed.doc.name {} "echo ${processed.doc.name} > $out";
+      check = pkgs.runCommand "check-${processed.doc.name}" {} "echo ${processed.doc.name} > $out";
+    };
     fakeNotebook = nb: pkgs.runCommand nb.name {} "echo ${nb.name} > $out";
   in
     import ../modules/latex-utils/outputs.nix {

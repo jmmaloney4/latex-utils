@@ -27,7 +27,7 @@
     workingDirectory = ".";
     inputFile = "main.tex";
   };
-  pdf = processing.mkDoc (builtins.head processing.processedDocuments);
+  pdf = (processing.mkDoc (builtins.head processing.processedDocuments)).build;
 in
   pkgs.runCommand "check-composable-sources-e2e" {
     nativeBuildInputs = [pkgs.poppler-utils];
