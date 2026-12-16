@@ -37,7 +37,10 @@ Parameters (passed as an attribute set):
     Exposed on the result as `passthru.additionalTexInputs`.
   _preNormalizedExtraPackages (attrset, optional):
     Internally used by the main module to pass already normalized `extraTexPackages`.
-    If provided, `extraTexPackages` is ignored for normalization.
+    If provided, `extraTexPackages` is ignored for normalization and source
+    scanning is switched off, so this must already hold every package the
+    document needs beyond `scheme`, including the ones its sources load
+    (ADR 016).
   texPackages (attrset of derivations, optional, default: {}):
     An additional attribute set of TeX Live packages to include, typically for packages
     not found by name in `pkgs.texlive`.

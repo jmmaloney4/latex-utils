@@ -51,8 +51,10 @@
   # Default config (empty documents, no extra packages, lualatex)
   defaultOutputs = mkModuleOutputs {};
 
-  # Fake mkDoc that doesn't try to build anything
-  fakeMkDoc = doc: pkgs.runCommand "${doc.name}" {} "echo ${doc.name} > $out";
+  # Fake builders that don't try to build anything. Like the real ones,
+  # `mkDoc` gets a processed-document record, `mkNotebook` the notebook itself.
+  fakeMkDoc = processed: pkgs.runCommand "${processed.doc.name}" {} "echo ${processed.doc.name} > $out";
+  fakeMkNotebook = nb: pkgs.runCommand "${nb.name}" {} "echo ${nb.name} > $out";
 
   # Call outputs.nix with a fake config that provides config.latex-utils.vscodeShell
   mkOutputs = {
@@ -69,10 +71,11 @@
   in
     import ../modules/latex-utils/outputs.nix {
       config = fakeConfig;
-      inherit lib pkgs documents enableVSCode flakeCheck;
+      inherit lib pkgs enableVSCode flakeCheck;
+      processedDocuments = mods.documentProcessing.processedDocuments;
       notebooks = [];
       mkDoc = fakeMkDoc;
-      mkNotebook = fakeMkDoc;
+      mkNotebook = fakeMkNotebook;
       unifiedPackages = mods.texEnvironment.unifiedPackages;
       unifiedTexShell = mods.texEnvironment.unifiedTexShell;
       vscodeIntegration = mods.vscodeIntegration.vscodeIntegration;
@@ -132,7 +135,9 @@
     moduleCommonAdditionalSources = [moduleSharedSource];
   };
 
-  composedSourceDrv = composedSourceOutputs.documentProcessing.mkDoc docWithComposedSources;
+  composedSourceDrv = composedSourceOutputs.documentProcessing.mkDoc (
+    builtins.head composedSourceOutputs.documentProcessing.processedDocuments
+  );
 in {
   # --- flakeCheck option ---
 

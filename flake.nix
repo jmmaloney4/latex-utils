@@ -168,6 +168,9 @@
               notebooks = import ./tests/notebooks.nix {
                 inherit pkgs lib system fixtures;
               };
+              discoveredPackagesReachDocuments = import ./tests/discoveredPackagesReachDocuments.nix {
+                inherit pkgs lib;
+              };
             }
             // (import ./tests/testModuleLevel.nix {inherit pkgs lib;})
             // (import ./tests/moduleOptions.nix {inherit pkgs lib;})
@@ -185,6 +188,13 @@
         checks.notebook-fixture = import ./tests/notebookFixture.nix {
           inherit pkgs lib;
           fromModule = fixtures.withNotebook.packages.${system}.notebook-fixture;
+        };
+        # Builds a document through the module that declares no TeX packages and
+        # loads one from its source; this is the guard for discovered packages
+        # reaching per-document builds (ADR 016).
+        checks.discovered-packages-e2e = import ./tests/discoveredPackagesE2e.nix {
+          inherit pkgs;
+          pdf = fixtures.withDiscoveredOnly.packages.${system}.discovered-only;
         };
         # treefmt config is managed by jackpkgs.fmt module
         # alejandra and latexindent are enabled by default

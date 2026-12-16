@@ -3,24 +3,19 @@
   lib,
   ...
 }: let
-  # Package discovery reads these at evaluation time, so they are checked-in
-  # paths, not writeTextDir derivations: reading a derivation's output is
-  # import-from-derivation, which the offline nix-unit sandbox (#4) cannot
-  # build. Roots that are only rendered into strings stay derivations below.
+  # Every root here is a checked-in path. The module scans each of a document's
+  # roots and evaluating a document's derivation forces that scan (ADR 016),
+  # and reading a derivation's output is import-from-derivation, which the
+  # sandboxed nix-unit check cannot do. Until ADR 016 the last two roots below
+  # were derivations; those tests passed only because `mkDoc` never forced the
+  # scan.
   moduleDocSrc = ./fixtures/composable-sources-unit/doc;
   sharedTemplateSrc = ./fixtures/composable-sources-unit/templates;
-
-  documentOverrideSrc = pkgs.writeTextDir "overrides/cavinslegal.cls" ''
-    \NeedsTeXFormat{LaTeX2e}
-    \ProvidesClass{cavinslegal}[2026/09/12 Document override class]
-    \LoadClass{article}
-  '';
+  documentOverrideSrc = ./fixtures/composable-sources-unit/overrides;
 
   # A shared bibliography whose only file sits in a nested directory with no
   # .tex/.cls beside it: that directory must still reach the kpathsea paths.
-  sharedBibliographySrc = pkgs.writeTextDir "bibliography/refs/shared.bib" ''
-    @misc{shared, title = {Shared entry}}
-  '';
+  sharedBibliographySrc = ./fixtures/composable-sources-unit/bibliography;
 
   mkProcessing = {
     documents,
@@ -70,7 +65,7 @@
     documents = [docWithCommonSources];
     moduleCommonAdditionalSources = [sharedBibliographySrc];
   };
-  nestedBibliographyDrv = nestedBibliographyProcessing.mkDoc docWithCommonSources;
+  nestedBibliographyDrv = nestedBibliographyProcessing.mkDoc (builtins.head nestedBibliographyProcessing.processedDocuments);
 
   mkLatexPdfDocument = pkgs.callPackage ../lib/mkLatexPdfDocument.nix {};
   pathRootDrv = mkLatexPdfDocument {
@@ -80,15 +75,11 @@
   };
 
   additionalSourcesDoc = builtins.head additionalSourcesProcessing.processedDocuments;
-  additionalSourcesDrv = additionalSourcesProcessing.mkDoc docWithAdditionalSources;
+  additionalSourcesDrv = additionalSourcesProcessing.mkDoc additionalSourcesDoc;
   commonSourcesDoc = builtins.head commonSourcesProcessing.processedDocuments;
-  commonSourcesDrv = commonSourcesProcessing.mkDoc docWithCommonSources;
-  precedenceDrv = precedenceProcessing.mkDoc (
-    docWithAdditionalSources
-    // {
-      additionalSources = [documentOverrideSrc];
-    }
-  );
+  commonSourcesDrv = commonSourcesProcessing.mkDoc commonSourcesDoc;
+  precedenceDoc = builtins.head precedenceProcessing.processedDocuments;
+  precedenceDrv = precedenceProcessing.mkDoc precedenceDoc;
 in {
   testAdditionalSourcesAreScannedForPackages = {
     expr = additionalSourcesDoc.discovered ? xcolor;

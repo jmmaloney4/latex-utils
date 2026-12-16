@@ -71,6 +71,12 @@
       inherit doc;
       discovered = discovered;
       extraNormalized = mergedExtraPackages;
+      # Everything this document's build gets on top of the base set: what its
+      # sources load, then the declared extras (an extra wins on a shared name).
+      # `mkDoc` hands this to `mkLatexPdfDocument` as `_preNormalizedExtraPackages`,
+      # which switches the builder's own scan off, so this is the only route by
+      # which a discovered package reaches a document build (ADR 016).
+      packages = discovered // mergedExtraPackages;
       inherit additionalSourceRoots;
     })
     documents;
@@ -140,26 +146,24 @@ in {
     moduleExtraPackagesNormalized
     ;
 
-  # Helper function to create document packages
-  mkDoc = doc: let
-    processedDoc = lib.lists.findFirst (p: p.doc == doc) null processedDocuments;
-    extraPackagesForDoc =
-      if processedDoc != null
-      then processedDoc.extraNormalized
-      else {};
-    additionalSourceRoots =
-      if processedDoc != null
-      then processedDoc.additionalSourceRoots
-      else [];
-  in
-    (pkgs.callPackage ../../lib/mkLatexPdfDocument.nix {}) (doc
+  # Creates a document package from its processed record. It takes the record,
+  # not the bare document, so that the package set is the one computed beside
+  # the document and cannot be looked up, and so missed, between here and
+  # `processedDocuments` (ADR 016).
+  #
+  # Evaluating the result forces this document's source scan: its TeX
+  # environment depends on what the scan finds. A root that is a derivation is
+  # then realised at evaluation time, which an evaluation that cannot build (a
+  # sandboxed test) cannot do.
+  mkDoc = processedDoc:
+    (pkgs.callPackage ../../lib/mkLatexPdfDocument.nix {}) (processedDoc.doc
       // {
-        # Pass pre-normalized packages under a different parameter name
-        # to avoid double-normalization
-        _preNormalizedExtraPackages = extraPackagesForDoc;
-        _additionalTexInputs = additionalSourceRoots;
+        # Already normalized, so the builder neither normalizes nor scans.
+        # A raw `extraTexPackages` on the document reaches the builder too and
+        # is ignored in favour of this.
+        _preNormalizedExtraPackages = processedDoc.packages;
+        _additionalTexInputs = processedDoc.additionalSourceRoots;
         engine = engine;
-        # Don't pass extraTexPackages - let mkLatexPdfDocument use the raw one if needed
       });
 
   # Helper function to create notebook packages

@@ -3,6 +3,13 @@
 *Date:* 2026-05-06
 *Status:* proposed
 
+> **Correction (ADR 016, 2026-12-16):** the claim in Context and under
+> "Why the guard doesn't break existing behavior" that the module "already
+> merges discovered packages with extras before passing them" was never true.
+> Until ADR 016, discovered packages reached the unified environment only,
+> never a document's own build. The decision in this ADR stands;
+> see `016-one-package-set-per-document.md`.
+
 ## Context
 
 `mkLatexPdfDocument` performs source scanning at Nix evaluation time. It string-interpolates `src` to form a filesystem path, then calls `findLatexFiles` (which uses `builtins.readDir`) and `findLatexPackages` (which uses `builtins.readFile`) to discover `\usepackage{}` directives. This scanning happens unconditionally, even when the caller provides pre-normalized packages via `_preNormalizedExtraPackages`.

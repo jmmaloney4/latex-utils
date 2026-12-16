@@ -5,3 +5,7 @@ node_modules/
 package-lock.json
 just-flake.just
 .worktrees/
+.claude/worktrees/
+# latexindent writes this beside the files it formats whenever one invocation
+# gets more than one file, so `nix fmt` leaves it in fixture directories.
+indent.log
