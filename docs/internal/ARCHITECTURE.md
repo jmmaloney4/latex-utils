@@ -76,7 +76,7 @@ ______________________________________________________________________
 - `mkMystPdfDocument{…}` – builds an executed MyST notebook with `jupytext --execute` + `nbconvert --to pdf` (xelatex, own TeX env: base set + `nbconvertTexPackages.nix`, thin template in `lib/nbconvert-template/`).
 - `finalizePdf` – the shared end of both builders: single PDF file at `$out`, deterministic trailer `/ID`.
 - `mkFontconfigCache(pkgs, fonts)` – shared font‑cache derivation.
-- `unavailableSources.sh` – shell functions the document builder sources: list the files in a source whose content is outside the tracked tree (git‑annex links, git‑lfs pointers) and read the TeX log for the ones LaTeX asked for (ADR 017).
+- `unavailableSources.sh` – shell functions the document builder sources: list the files in a source whose content is outside the tracked tree (git‑annex links, git‑lfs pointers), read the TeX log for the ones LaTeX asked for, and put a stand-in (`stand-ins/`) in each so TeX can be run once more and its exit status read (ADR 017).
 
 All functions are pure Nix and live under `lib/`.
 

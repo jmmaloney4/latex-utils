@@ -218,6 +218,26 @@
           inherit pkgs;
           report = fixtures.withFlakeCheck.checks.${system}.latex;
         };
+        # What "record" mode refuses: a document that reads a file a Nix build
+        # cannot see and has an error of its own. The "record" build of the
+        # broken-bibliography fixture must fail (ADR 017).
+        checks."blocked-with-other-errors" = import ./tests/blockedWithOtherErrorsE2e.nix {
+          inherit pkgs;
+          check = let
+            p = import ./modules/latex-utils/document-processing.nix {
+              inherit pkgs lib;
+              documents = [
+                {
+                  name = "annexed-broken-bib.pdf";
+                  src = ./tests/fixtures/annexed-broken-bib;
+                }
+              ];
+              notebooks = [];
+              moduleExtraTexPackages = [];
+            };
+          in
+            (p.mkDoc (builtins.head p.processedDocuments)).check;
+        };
         checks.build-in-place = import ./tests/buildInPlaceE2e.nix {
           inherit pkgs;
           program = fixtures.withAnnexedFigure.apps.${system}.annexed-figure.program;

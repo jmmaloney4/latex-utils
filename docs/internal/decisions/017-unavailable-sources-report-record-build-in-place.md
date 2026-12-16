@@ -1,7 +1,7 @@
 # ADR 017: A File a Nix Build Cannot See Is Reported, Recorded, or Built in Place
 
 *Date:* 2026-12-16
-*Status:* proposed
+*Status:* proposed (implemented in latex-utils#117; merge pending)
 
 ## Context
 
@@ -64,16 +64,21 @@ those documents unchecked.
 2. **A document that asked for such a file did not build.** In `"fail"` mode,
    the default, the build fails and its last lines name the files, say why,
    and give the command that builds the document from the working tree. The
-   build fails this way even when latexmk exits 0, since a PDF with empty
-   boxes is not the document.
+   build fails by its own reading of the log, not on latexmk's status alone:
+   latexmk does exit nonzero here (12, measured), after `output.pdf` has been
+   written with empty boxes, and the status does not say which files.
 
 3. **The flake check records instead of failing or skipping.**
    `mkLatexPdfDocument` takes `unavailableSources = "record"`, which the
-   check's build of each document uses. When the files LaTeX asked for are the
-   run's only errors, the build succeeds and `$out` holds `BLOCKED`, the list
-   of those files. Any other error fails the build: a misspelt file name in a
-   document with annexed figures is a real error, and the check catches it.
-   `checks.latex` writes a report naming each such document and its files.
+   check's build of each document uses. latexmk is run once more, with a
+   stand-in in each of the files LaTeX asked for. When that run succeeds, the
+   build succeeds and `$out` holds `BLOCKED`, the list of those files. When it
+   fails, the build fails: the document has errors the files do not cause, a
+   misspelt file name or a broken bibliography. The second run's exit status
+   is what decides, not the first run's log, because the log cannot tell: a
+   tool that failed, biber on a broken `.bib` for one, writes to its own log
+   and leaves no new line in the TeX log. `checks.latex` writes a report
+   naming each blocked document and its files.
 
 4. **Every LaTeX document gets an app that builds it in place.**
    `nix run .#<package> -- [<source directory>] [<output PDF>]` copies the
@@ -135,15 +140,20 @@ those documents unchecked.
     `nix run .#<package>`.
   - The flake check stays green with such documents and says exactly what it
     did not verify. A document with annexed figures is still checked for every
-    error that is not a missing figure, which no exclusion list gave.
+    error that is not a missing figure, by a second run, which no exclusion
+    list gave.
   - The in-place build works from the main checkout and from linked worktrees,
     reads the content without changing the tree, and uses the document's own
     TeX Live environment, so its output is the Nix build's output plus the
     figures.
 - **Cons:**
-  - The check is green while a document is unverified beyond "no other
-    error". The report is the record; a consumer that needs those documents
-    verified where the content is absent needs Alternative 3.
+  - The check is green while a document is unverified beyond "it builds with
+    stand-ins". The report is the record; a consumer that needs those
+    documents verified where the content is absent needs Alternative 3.
+  - The check build of such a document runs TeX twice.
+  - The stand-ins are a blank image, a blank page and an empty file. A file
+    TeX reads in a way none of them can stand for, an `.eps` say, makes the
+    check fail on that document and say so, which is the loud direction.
   - `packages.documents` is unchanged and still fails while any document
     cannot be built from the store copy. A consumer's aggregate stays red
     until Alternative 3, or until those documents are left out by hand.
@@ -158,8 +168,10 @@ those documents unchecked.
     `lfs/objects`, the default; `lfs.storage` and `.lfsconfig` are not read.
   - A custom `buildPhase` or `installPhase` passed to `mkLatexPdfDocument`
     gets none of this; it owns its phases.
-- **Behaviour change:** a package build that produced a PDF with empty boxes
-  and exit 0 now fails. It was never the document.
+- **Behaviour change:** a package build that read such a file failed before
+  with the engine's error and a PDF with empty boxes left in the build
+  directory. It fails the same way now, and its last lines say which files
+  and what to run.
 
 Invalid states and where each land:
 
@@ -167,9 +179,10 @@ Invalid states and where each land:
 | ----------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
 | A source with a file whose content is outside the tree                              | allowed; only LaTeX reading it matters                                                |
 | LaTeX reads such a file, package build                                              | fails, with the files, the reason and `nix run .#<package>`                           |
-| LaTeX reads such a file, check build                                                | passes, `BLOCKED` names the files; any other error fails                              |
-| The engine stopped without a PDF after reading such a file                          | same as above; the fatal-error line is recognised as a consequence                    |
+| LaTeX reads such a file, check build                                                | passes when the document builds with stand-ins; `BLOCKED` names the files             |
+| The engine stopped without a PDF after reading such a file                          | the same: the run with stand-ins decides                                              |
 | A misspelt figure name in a document that also has annexed ones                     | check fails; a missing-file error for a file whose content is present is a real error |
+| A blocked document with an error the TeX log does not show, a broken `.bib`         | check fails, and prints what the tool wrote                                           |
 | The content is not in the checkout, in-place build                                  | fails, and names `git annex get -- <path>` or `git lfs pull --include="<path>"`       |
 | In-place build with no source directory, outside a checkout or in one that lacks it | exits 64 or 66 before building anything, and says which                               |
 | A document named after the module's own app                                         | cannot be written; refused when the app list is first forced                          |
@@ -203,7 +216,27 @@ The error lines, as the engine wrote them on the fixtures:
 |                 | `!  ==> Fatal error occurred, no output PDF file produced!`                      |              |
 
 On the consumer's poster, inside the kept failed build: 8 files unavailable,
-8 asked for, 0 other errors.
+8 asked for.
+
+Why the check decides by a second run and not by the first run's log, measured
+with latexmk 4.87 and lualatex on TeX Live 2025 (garden's environment):
+
+| Document                                   | First run                      | With a stand-in in the figure's place |
+| ------------------------------------------ | ------------------------------ | ------------------------------------- |
+| nothing wrong                              | exit 0                         |                                       |
+| figure missing only                        | exit 12, one `!` line          | exit 0                                |
+| figure missing, sound bibliography         | exit 12, one `!` line          | exit 0                                |
+| figure missing, `.bib` with a syntax error | exit 12, the same one `!` line | exit 12, no `!` line                  |
+| `.pdf` figure missing                      | exit 12                        | exit 0                                |
+| `\input` file missing                      | exit 12, emergency stop        | exit 0                                |
+
+The first run cannot tell the third row from the fourth. In the fourth, bibtex
+and biber write their error to `.blg` and latexmk exits nonzero with nothing
+new in `output.log`. Reading `! ` lines, the check therefore recorded a
+document with a broken bibliography as blocked and passed it (latex-utils#117
+review, second round; confirmed with the second run's verdict ignored). An
+image stand-in serves every image name: TeX tells an image by its content, so a
+blank PNG loads as `photo.jpg` and as `diag.pdf`.
 
 Five things the checks caught that reading the code had not:
 
@@ -250,7 +283,7 @@ None.
 ## Task Breakdown
 
 One PR in this repository, tracked in **→ latex-utils#116**: the builder
-change, the app, the check, five checks and a nix-unit suite, this ADR, the
+change, the app, the check, six checks and a nix-unit suite, this ADR, the
 README and `ARCHITECTURE.md`. Consumer follow-up, in `jmmaloney4/garden`: bump
 the pin, turn on `flakeCheck`, delete the hand-written exclusion list, and
 close garden#3780 with the rule for authors.

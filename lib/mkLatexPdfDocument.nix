@@ -51,10 +51,13 @@ Parameters (passed as an attribute set):
     - "fail": the build fails, and its last lines name the files and the
       command that builds the document from the working tree instead
       (`passthru.buildInPlace`).
-    - "record": the build succeeds and `$out` is a directory holding `BLOCKED`,
-      the list of those files, when they are the run's only errors. Any other
-      error still fails the build, and a document that reads none of them
-      gives `$out/<name>.pdf` as usual.
+    - "record": latexmk is run once more with a stand-in (`lib/stand-ins`)
+      in place of each of those files. When that run succeeds, the build
+      succeeds and `$out` is a directory holding `BLOCKED`, the list of those
+      files. When it fails, the build fails: the document has errors the files
+      do not cause, which the first run's log cannot show, since a tool that
+      failed (bibtex on a broken `.bib`) writes nothing there. A document that
+      reads none of them gives `$out/<name>.pdf` as usual.
     A document that carries such a file without reading it builds either way.
   _sourceLocation (string or null, optional, default null):
     Path of `src` inside the flake that declares it. It lets
@@ -260,10 +263,14 @@ with lib; let
   # One line and no trailing newline: both callers append `|| rc=$?`.
   latexmkCommand = "${getExe' texEnv "latexmk"} -f -interaction=nonstopmode -pdf -${engine} -bibtex -jobname=output ${inputFile}";
 
+  # What "record" mode puts in place of a file the build cannot read.
+  standIns = "${./stand-ins}";
+
   # Runs after latexmk, in the working directory. Fills `unavailable` and
-  # `asked`; in "record" mode leaves `.latex-utils-blocked` behind for the
-  # install phase. Exits nonzero for every failure in "fail" mode and for any
-  # failure the missing files do not explain in "record" mode.
+  # `asked`; in "record" mode runs latexmk once more with a stand-in in each
+  # of those files and leaves `.latex-utils-blocked` behind for the install
+  # phase when that run succeeds. Exits nonzero for every failure in "fail"
+  # mode, and in "record" mode when the second run fails.
   reportUnavailableSources = ''
     source ${../lib/unavailableSources.sh}
     unavailable=""
@@ -278,17 +285,38 @@ with lib; let
       echo "A Nix build gets the tracked tree only, and git keeps the content of these outside it:" >&2
       echo "git-annex as a link into .git, git-lfs as a pointer file. A checkout has the content." >&2
       if [ "${unavailableSources}" = "record" ]; then
-        others="$(latex_utils_other_errors output.log "$asked")"
-        if [ -n "$others" ]; then
-          echo "latex-utils: this run has other errors, which the missing files did not cause:" >&2
-          printf '%s\n' "$others" >&2
+        # Nothing is missing once a stand-in stands in each file, so a second
+        # run's exit status says whether anything else is wrong. It has to be
+        # the status: a tool that fails, bibtex on a broken .bib for one,
+        # writes nothing to the TeX log, and that first run reads exactly like
+        # a document with nothing else the matter.
+        while IFS= read -r file; do latex_utils_stand_in "${standIns}" "$file"; done <<< "$asked"
+        status=0
+        ${latexmkCommand} > stand-in.log 2>&1 || status=$?
+        if [ "$status" -ne 0 ]; then
+          echo "latex-utils: with a stand-in in place of each of those files the build still fails," >&2
+          echo "so this document has errors of its own, which the files do not cause (latexmk exit $status)." >&2
+          lines="$(latex_utils_error_lines output.log)"
+          if [ -n "$lines" ]; then
+            echo "TeX reported:" >&2
+            printf '%s\n' "$lines" | sed 's/^/  /' >&2
+          else
+            echo "TeX reported no error line; a tool it called did. latexmk said, at the end:" >&2
+            tail -n 15 stand-in.log | sed 's/^/  /' >&2
+          fi
+          # What a bibliography tool wrote to its own log.
+          for blg in *.blg; do
+            [ -e "$blg" ] || continue
+            grep -iE 'illegal|error|could not open|found no' "$blg" | head -n 5 | sed "s/^/  $blg: /" >&2 || true
+          done
           exit 1
         fi
         printf '%s\n' "$asked" > .latex-utils-blocked
-        # The run's own status is what those files made it; from here on the
+        # The first run's status is what those files made it; from here on the
         # build succeeds.
         rc=0
-        echo "latex-utils: recorded as blocked on those files. Nothing else in this document is verified." >&2
+        echo "latex-utils: recorded as blocked on those files. With stand-ins in their place the document builds;" >&2
+        echo "the content of those files is not verified." >&2
       else
         echo "Build the document from the working tree, where that content is:" >&2
         echo "  nix run .#${packageName}" >&2
@@ -418,7 +446,7 @@ with lib; let
     if [ "$status" -ne 0 ]; then
       if [ -s "$unfetchedAnnex" ]; then
         echo "latex-utils: this repository has no content for these git-annex files. Fetch it and build again:" >&2
-        while IFS= read -r file; do echo "  git annex get -- $fromRoot/$file" >&2; done < "$unfetchedAnnex"
+        while IFS= read -r file; do echo "  git annex get -- \"$fromRoot/$file\"" >&2; done < "$unfetchedAnnex"
       fi
       if [ -s "$unfetchedLfs" ]; then
         echo "latex-utils: these git-lfs files are still pointers here. Fetch their content and build again:" >&2

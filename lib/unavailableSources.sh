@@ -12,8 +12,11 @@
 # such a file and never read it (a leftover image, or one guarded with
 # \IfFileExists), so "the source holds one" is not a reason to refuse the
 # build. These helpers list the files and then read the engine's own log to see
-# which ones it asked for. They are plain shell so a check can exercise them
-# with a written log; the builder sources this file.
+# which ones it asked for. What the first run cannot say is whether anything
+# else is wrong: a missing figure and a broken bibliography look the same in
+# the log. So a stand-in is put in place of each file and TeX is run once more;
+# that run's exit status is the answer. They are plain shell so a check can
+# exercise them with a written log; the builder sources this file.
 
 # Print, sorted and one per line, the paths under the current directory whose
 # content is not there: symlinks whose target does not exist, and git-lfs
@@ -88,46 +91,26 @@ latex_utils_asked_for() {
   ' "$1" | LC_ALL=C sort
 }
 
-# Print the error lines ("! ...") of TeX log "$1" that are neither errors about
-# the files of "$2" (the output of latex_utils_asked_for) nor the lines that
-# only announce the run stopped. Empty output means every error is about a file
-# from outside the build's copy. An error about anything else, a misspelt file
-# name for instance, is printed: it is a real error that the missing content
-# did not cause.
-latex_utils_other_errors() {
-  awk -v q="'" -v list="$2" '
-    function missing(line,   m, s, e) {
-      m = index(line, "File `")
-      if (m > 0) {
-        s = m + 6
-        e = index(substr(line, s), q " not found")
-        if (e > 0) return substr(line, s, e - 1)
-      }
-      m = index(line, "(file ")
-      if (m > 0) {
-        s = m + 6
-        e = index(substr(line, s), ")")
-        if (e > 0) return substr(line, s, e - 1)
-      }
-      return ""
-    }
-    BEGIN {
-      n = split(list, paths, "\n")
-      for (i = 1; i <= n; i++) if (paths[i] != "") {
-        name = paths[i]; sub(/.*\//, "", name)
-        asked[name] = 1
-        stem = name; sub(/\.[^./]*$/, "", stem)
-        if (stem != name) asked[stem] = 1
-      }
-    }
-    /^! / {
-      if ($0 == "! Emergency stop.") next
-      if ($0 ~ /^! +==> *Fatal error occurred, no output PDF file produced!$/) next
-      x = missing($0)
-      if (x != "") {
-        name = x; sub(/.*\//, "", name)
-        if (name in asked) next
-      }
-      print
-    }' "$1"
+# Print the lines of TeX log "$1" that start with "! ", without the two that
+# only announce the run stopped. For a message: nothing is decided by reading
+# these, because a failure can leave none (a bibliography tool that failed
+# writes to its own log, and latexmk exits nonzero).
+latex_utils_error_lines() {
+  grep '^! ' "$1" | grep -vxF '! Emergency stop.' | grep -vxE '! +==> *Fatal error occurred, no output PDF file produced!' || true
+}
+
+# latex_utils_stand_in <stand-ins directory> <file>
+# Replace a file whose content the build does not have by a stand-in TeX can
+# read, so that the engine can be run once more and its exit status read: with
+# nothing missing, any failure is the document's own. TeX tells an image by
+# its content and not by its name, so one blank image stands in for every
+# image; a PDF gets a blank page; anything else, a .tex or a .bib, gets an
+# empty file. A dangling link is removed first: writing through it fails.
+latex_utils_stand_in() {
+  rm -f "$2"
+  case "$(printf '%s' "${2##*.}" | tr '[:upper:]' '[:lower:]')" in
+  png | jpg | jpeg | jpe | gif | bmp) cp "$1/blank.png" "$2" ;;
+  pdf) cp "$1/blank.pdf" "$2" ;;
+  *) : >"$2" ;;
+  esac
 }

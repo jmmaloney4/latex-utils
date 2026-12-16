@@ -149,7 +149,7 @@
         else
           # A check build's `$out` is a directory, and the PDF in it carries
           # the build's name, not the document's.
-          test -s "${e.check}/${pdfFileName e.check.name}" || { echo "latex-utils: the check build of '${e.fileName}' produced no PDF and recorded nothing as blocking it" >&2; exit 1; }
+          test -s "${e.check}/${pdfFileName e.check.name}" || { echo "latex-utils: the check build of '${e.fileName}' produced no PDF at '${pdfFileName e.check.name}' and recorded nothing as blocking it" >&2; exit 1; }
         fi
       '')
     entries}

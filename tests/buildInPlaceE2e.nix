@@ -75,7 +75,7 @@ pkgs.runCommand "check-build-in-place" {
     echo "built a PDF without the figure's content" >&2
     exit 1
   fi
-  grep -q 'git annex get -- docs/paper/fig.png' "$TMP/fail.log" || { echo "no fetch command in:" >&2; cat "$TMP/fail.log" >&2; exit 1; }
+  grep -Fq 'git annex get -- "docs/paper/fig.png"' "$TMP/fail.log" || { echo "no fetch command in:" >&2; cat "$TMP/fail.log" >&2; exit 1; }
 
   # git-lfs shape: a pointer file whose oid names the object.
   rm "$src/fig.png"
@@ -90,7 +90,7 @@ pkgs.runCommand "check-build-in-place" {
     echo "built a PDF from a pointer" >&2
     exit 1
   fi
-  grep -q 'git lfs pull --include="docs/paper/fig.png"' "$TMP/fail2.log" || { echo "no fetch command in:" >&2; cat "$TMP/fail2.log" >&2; exit 1; }
+  grep -Fq 'git lfs pull --include="docs/paper/fig.png"' "$TMP/fail2.log" || { echo "no fetch command in:" >&2; cat "$TMP/fail2.log" >&2; exit 1; }
 
   # No arguments: the source is where the module knows it is below the top of
   # the checkout (fixtures/annexed-figure, as in this repository), and the PDF
@@ -120,7 +120,7 @@ pkgs.runCommand "check-build-in-place" {
     echo "built a PDF without the figure's content" >&2
     exit 1
   fi
-  grep -q 'git annex get -- fixtures/annexed-figure/fig.png' "$TMP/fail3.log" || { echo "no fetch command in:" >&2; cat "$TMP/fail3.log" >&2; exit 1; }
+  grep -Fq 'git annex get -- "fixtures/annexed-figure/fig.png"' "$TMP/fail3.log" || { echo "no fetch command in:" >&2; cat "$TMP/fail3.log" >&2; exit 1; }
 
   # Controls: nowhere to look. Not inside a checkout, or inside one that does
   # not hold the source, the program says so and builds nothing.

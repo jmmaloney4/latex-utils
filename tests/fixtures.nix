@@ -13,7 +13,7 @@
 #   withAnnexedFigure  outputs of a flake that declares one document, `annexed-figure.pdf`,
 #                      with a figure git-annex stores; its flake check is on (ADR 017)
 #   withLfsPointer     the same for `lfs-pointer.pdf`, whose figure is a git-lfs pointer
-#   withFlakeCheck     the flake check over a document that builds, one that reads a file
+#   withFlakeCheck     the flake check over a document that builds, two that read a file
 #                      a Nix build cannot see, and a notebook
 #   withReservedAppName outputs of a flake that declares `vscode-settings-custom.pdf`, a name
 #                      the module keeps for its own app; refused at evaluation
@@ -147,10 +147,11 @@ in {
     ];
   };
 
-  # The flake check over one entry of each outcome: a document that builds, a
-  # document that reads a file a Nix build cannot see, and a notebook. The
-  # check succeeds and names only the second. tests/flakeCheckE2e.nix builds it
-  # (ADR 017). Its builds are those of withDocument, withAnnexedFigure and
+  # The flake check over one entry of each outcome: a document that builds, two
+  # that read a file a Nix build cannot see (one of them with a sound
+  # bibliography as well), and a notebook. The check succeeds and names only the
+  # two blocked documents. tests/flakeCheckE2e.nix builds it (ADR 017). Its
+  # builds are those of withDocument, withAnnexedFigure, withAnnexedGoodBib and
   # withNotebook.
   withFlakeCheck = mkFixture {
     systems = [system];
@@ -164,6 +165,10 @@ in {
       {
         name = "annexed-figure.pdf";
         src = ./fixtures/annexed-figure;
+      }
+      {
+        name = "annexed-good-bib.pdf";
+        src = ./fixtures/annexed-good-bib;
       }
     ];
     latex-utils.notebooks = [
