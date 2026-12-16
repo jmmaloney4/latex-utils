@@ -51,9 +51,10 @@
   # Default config (empty documents, no extra packages, lualatex)
   defaultOutputs = mkModuleOutputs {};
 
-  # Fake mkDoc that doesn't try to build anything. Like the real one it takes a
-  # processed-document record.
+  # Fake builders that don't try to build anything. Like the real ones,
+  # `mkDoc` gets a processed-document record, `mkNotebook` the notebook itself.
   fakeMkDoc = processed: pkgs.runCommand "${processed.doc.name}" {} "echo ${processed.doc.name} > $out";
+  fakeMkNotebook = nb: pkgs.runCommand "${nb.name}" {} "echo ${nb.name} > $out";
 
   # Call outputs.nix with a fake config that provides config.latex-utils.vscodeShell
   mkOutputs = {
@@ -74,7 +75,7 @@
       processedDocuments = mods.documentProcessing.processedDocuments;
       notebooks = [];
       mkDoc = fakeMkDoc;
-      mkNotebook = fakeMkDoc;
+      mkNotebook = fakeMkNotebook;
       unifiedPackages = mods.texEnvironment.unifiedPackages;
       unifiedTexShell = mods.texEnvironment.unifiedTexShell;
       vscodeIntegration = mods.vscodeIntegration.vscodeIntegration;
