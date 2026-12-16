@@ -1,7 +1,7 @@
 # ADR 017: A File a Nix Build Cannot See Is Reported, Recorded, or Built in Place
 
 *Date:* 2026-12-16
-*Status:* proposed (implemented in latex-utils#117; merge pending)
+*Status:* accepted
 
 ## Context
 
@@ -90,7 +90,9 @@ those documents unchecked.
    checkout it is run in, which is where the flake is taken to be. A document
    whose source is the flake's own directory, `src = ./.` as in the template,
    is at `.`. It writes `./result-<package>.pdf` by default, names it on its
-   last output line, and never writes to the tree. The program names every
+   last output line, and never writes to the tree. The copy it builds from
+   leaves out `.git`, which for a source that is a repository's own directory
+   is its object store. The program names every
    tool it runs. Its dates are the store build's: `SOURCE_DATE_EPOCH` defaults
    to 315532800 and `TZ` to UTC, as in a build, and a value the caller set is
    kept. So for a document that reads no file a Nix build cannot see, its
@@ -178,6 +180,13 @@ those documents unchecked.
     `lfs/objects`, the default; `lfs.storage` and `.lfsconfig` are not read.
   - A custom `buildPhase` or `installPhase` passed to `mkLatexPdfDocument`
     gets none of this; it owns its phases.
+  - The list is of the files under the working directory. A document with a
+    `workingDirectory` below its source that reads a figure from above it, or
+    one whose figure is in an `additionalSources` root, is neither reported
+    nor recorded: its package build fails with the engine's error, as before
+    this ADR, and its check build fails instead of being recorded. That is
+    loud, but the report is where it belongs (latex-utils#118). No consumer
+    has the shape yet.
 - **Behaviour change:** a package build that read such a file failed before
   with the engine's error and a PDF with empty boxes left in the build
   directory. It fails the same way now, and its last lines say which files
@@ -293,6 +302,12 @@ no fixture had its source at the flake's root: `sourceLocation` gave `null` for
 and said it was not inside the flake; and from the root a file to fetch was
 named `/fig.png`. A fixture with that shape covers both.
 
+Its next pass found what building that shape had made possible: the copy of
+the source took `.git` with it, which for a source that is a repository's own
+directory is its object store. The copy now leaves `.git` out, and the check
+plants a file there that cannot be read, so a copy that takes it fails. The
+same pass found the limit in Consequences, which is latex-utils#118.
+
 ## Reserved seams
 
 None.
@@ -319,7 +334,8 @@ One PR in this repository, tracked in **→ latex-utils#116**: the builder
 change, the app, the check, six checks and a nix-unit suite, this ADR, the
 README and `ARCHITECTURE.md`. Consumer follow-up, in `jmmaloney4/garden`: bump
 the pin, turn on `flakeCheck`, delete the hand-written exclusion list, and
-close garden#3780 with the rule for authors.
+close garden#3780 with the rule for authors. Open here: **→ latex-utils#118**,
+a file above the working directory or in an `additionalSources` root.
 
 ## Supersedes / Dependencies
 

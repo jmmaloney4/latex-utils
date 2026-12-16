@@ -447,7 +447,10 @@ changes your checkout:
 
 A figure LaTeX does not read, one guarded with `\IfFileExists` for instance,
 does not count. When the content is not in your checkout, the in-place build
-names the command that fetches it. See
+names the command that fetches it. The files listed are those under the
+document's `workingDirectory`: a figure read from above it, or from an
+`additionalSources` root, is not reported yet ([#118](https://github.com/jmmaloney4/latex-utils/issues/118)).
+See
 [ADR 017](docs/internal/decisions/017-unavailable-sources-report-record-build-in-place.md).
 
 ### Shared templates and composable source paths
