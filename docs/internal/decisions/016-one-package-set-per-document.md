@@ -85,12 +85,12 @@ packages at all and no error.
    silent `{}` stay. Rejected: the illegal state stays expressible.
 2. **Let the builder scan again** (remove the pre-normalized path).
    *Buys:* one scan site. *Costs:* ADR 014's reason returns for every caller
-   of the builder: evaluating a derivation-backed `src` realises it at
+   of the builder: evaluating a derivation-backed `src` realizes it at
    evaluation time, so the builder-level tests ADR 014 rewrote would fail in
    the sandbox again. And every source is scanned twice. Rejected.
 3. **Drop discovery from per-document builds; require declarations.**
    *Buys:* one source of truth, the declaration. *Costs:* a breaking change
-   for every consumer that relies on the documented behaviour (garden
+   for every consumer that relies on the documented behavior (garden
    declares only part of what its documents load), and the scan has to exist
    anyway because the function form of `extraTexPackages` receives the
    discovered set. Rejected.
@@ -113,7 +113,7 @@ packages at all and no error.
   - **Evaluating a document's derivation now forces that document's source
     scan**, because its TeX environment depends on the result. Before, only
     the unified environment did. A scanned root that is a derivation is
-    realised at evaluation time; an evaluation that cannot build, such as the
+    realized at evaluation time; an evaluation that cannot build, such as the
     sandboxed nix-unit check, cannot evaluate such a document and fails with
     the evaluator's own error. This is not avoidable while packages are
     chosen at evaluation time (Alternative 2), and it is what the unified
@@ -134,7 +134,7 @@ Invalid states and where each lands:
 | `mkDoc` called for a document that was never processed | cannot be written (it takes a processed record)                                                  |
 | `\usepackage` name that is not a TeX Live attribute    | build fails with `File '…' not found`; documented                                                |
 | A declared extra and a discovered package share a name | the extra wins (precedence stated once, in `packages`)                                           |
-| A scanned root that is a derivation                    | realised when the document derivation is evaluated; an evaluation that cannot build fails loudly |
+| A scanned root that is a derivation                    | realized when the document derivation is evaluated; an evaluation that cannot build fails loudly |
 
 ## Technical Details
 
@@ -176,7 +176,7 @@ all passing. With this change and `tests/composableSources.nix` still on its
 derivation-backed roots, 227 passed and
 `composableSources.testSharedRootIsSearchedRecursively` failed: evaluating
 that document's `buildPhase` reached the scan of a `writeTextDir` root, which
-the sandboxed check cannot realise (`building using a diverted store is not supported on this platform`). With those roots as checked-in paths, all 228
+the sandboxed check cannot realize (`building using a diverted store is not supported on this platform`). With those roots as checked-in paths, all 228
 pass.
 
 The end-to-end check was measured both ways too. With `mkDoc` put back on

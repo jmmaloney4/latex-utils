@@ -26,7 +26,7 @@ Returns:
     # The engine bakes build entropy (wall clock + file metadata) into the
     # trailer /ID, which is the only byte-level difference between two
     # otherwise identical builds (#58). Dates are already pinned (stdenv
-    # exports SOURCE_DATE_EPOCH=315532800 and the texlive wrapper honours
+    # exports SOURCE_DATE_EPOCH=315532800 and the texlive wrapper honors
     # it), so SOURCE_DATE_EPOCH alone does not help.
     #
     # `qpdf --deterministic-id` alone is NOT enough: when the input already
