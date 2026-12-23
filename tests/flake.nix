@@ -18,12 +18,12 @@
     system,
     ...
   }:
-  # evalArgs come from testHarnessOutputsArgs in each test file.
-  # - evalArgs.self     = this file (imported as a Nix expression)
-  # - evalArgs.nixpkgs  = the resolved nixpkgs flake
-  # - evalArgs.flake-parts = the resolved flake-parts flake
-  # - evalArgs.latex-utils = the latex-utils project flake
-  # - evalArgs.system   = current system (e.g., aarch64-darwin)
+    # evalArgs come from testHarnessOutputsArgs in each test file.
+    # - evalArgs.self     = this file (imported as a Nix expression)
+    # - evalArgs.nixpkgs  = the resolved nixpkgs flake
+    # - evalArgs.flake-parts = the resolved flake-parts flake
+    # - evalArgs.latex-utils = the latex-utils project flake
+    # - evalArgs.system   = current system (e.g., aarch64-darwin)
     flake-parts.lib.mkFlake {
       # Override self so that self.inputs contains resolved flake objects.
       # The raw `self` from `import ./flake.nix` has URL-string inputs,

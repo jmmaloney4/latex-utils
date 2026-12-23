@@ -88,7 +88,8 @@ args @ {
   engine ? "lualatex",
   ...
 }:
-with lib; let
+with lib;
+let
   fixedName =
     if pkgs.lib.strings.hasSuffix ".pdf" name
     then name
@@ -151,15 +152,16 @@ with lib; let
   # context. A string root must already carry context (a derivation or a store
   # path). A plain string such as "/home/me/templates" is refused here, because
   # it would type-check and then fail inside the sandbox.
-  additionalTexInputs = map (root: let
-    rendered = "${root}";
-  in
-    if !(builtins.hasContext rendered)
-    then throw "latex-utils: additional source '${rendered}' is not a Nix path or store path, so a sandboxed build cannot see it; pass a path (e.g. ./templates) or a derivation"
-    else if lib.hasInfix ":" rendered || lib.hasInfix ";" rendered
-    then throw "latex-utils: additional source '${rendered}' contains a kpathsea path separator (':' or ';')"
-    else rendered)
-  (args._additionalTexInputs or []);
+  additionalTexInputs =
+    map (root: let
+      rendered = "${root}";
+    in
+      if !(builtins.hasContext rendered)
+      then throw "latex-utils: additional source '${rendered}' is not a Nix path or store path, so a sandboxed build cannot see it; pass a path (e.g. ./templates) or a derivation"
+      else if lib.hasInfix ":" rendered || lib.hasInfix ";" rendered
+      then throw "latex-utils: additional source '${rendered}' contains a kpathsea path separator (':' or ';')"
+      else rendered)
+    (args._additionalTexInputs or []);
   # `dir//` makes kpathsea search dir and every directory below it, so a class,
   # style or bibliography nested anywhere under a root resolves without
   # enumerating directories at evaluation time.

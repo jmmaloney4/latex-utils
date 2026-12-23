@@ -28,7 +28,8 @@ Example:
 */
 with pkgs.lib.attrsets;
 with pkgs.lib;
-with pkgs.lib.debug; let
+with pkgs.lib.debug;
+let
   processDirectory = rootPath: extensions: let
     readDir =
       builtins.tryEval (builtins.readDir rootPath);

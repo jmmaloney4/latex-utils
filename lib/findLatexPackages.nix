@@ -80,7 +80,8 @@ Example:
 in
   {fileContents}:
     with pkgs.lib.attrsets;
-    with pkgs.lib.strings; let
+    with pkgs.lib.strings;
+    let
       # Extracts package names from lines like:
       #   \usepackage{foo, bar}
       #   \usepackage[options]{foo, bar}

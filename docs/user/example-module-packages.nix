@@ -52,7 +52,7 @@
           src = ./paper2;
           # This document gets all module-level packages PLUS these:
           extraTexPackages = discovered:
-          # Dynamic package selection based on discovered packages
+            # Dynamic package selection based on discovered packages
             if builtins.hasAttr "algorithm" discovered
             then ["algorithmicx" "algpseudocode"]
             else [];
@@ -103,4 +103,3 @@
 # ## Pattern 3: Book/Thesis Project
 # Module-level packages contain the core typesetting stack, while chapters might
 # add specialized packages for their content (e.g., chemistry packages for one chapter).
-
