@@ -207,7 +207,7 @@ in {
     expected = true;
   };
 
-  # Silently keeping the last entry used to be the behaviour for LaTeX
+  # Silently keeping the last entry used to be the behavior for LaTeX
   # documents too.
   testCollisionBetweenTwoLatexDocumentsRefused = {
     expr = refused {documents = [(doc "x.pdf") (doc "x.pdf")];};

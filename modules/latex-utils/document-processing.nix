@@ -174,7 +174,7 @@ in {
   #
   # Evaluating the result forces this document's source scan: its TeX
   # environment depends on what the scan finds. A root that is a derivation is
-  # then realised at evaluation time, which an evaluation that cannot build (a
+  # then realized at evaluation time, which an evaluation that cannot build (a
   # sandboxed test) cannot do.
   #
   # `check` builds the same document in "record" mode for the flake check: a
@@ -186,7 +186,7 @@ in {
       // {
         # Already normalized, so the builder neither normalizes nor scans.
         # A raw `extraTexPackages` on the document reaches the builder too and
-        # is ignored in favour of this.
+        # is ignored in favor of this.
         _preNormalizedExtraPackages = processedDoc.packages;
         _additionalTexInputs = processedDoc.additionalSourceRoots;
         engine = engine;
