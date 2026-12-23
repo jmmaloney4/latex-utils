@@ -65,7 +65,7 @@
     documents = [docWithCommonSources];
     moduleCommonAdditionalSources = [sharedBibliographySrc];
   };
-  nestedBibliographyDrv = nestedBibliographyProcessing.mkDoc (builtins.head nestedBibliographyProcessing.processedDocuments);
+  nestedBibliographyDrv = (nestedBibliographyProcessing.mkDoc (builtins.head nestedBibliographyProcessing.processedDocuments)).build;
 
   mkLatexPdfDocument = pkgs.callPackage ../lib/mkLatexPdfDocument.nix {};
   pathRootDrv = mkLatexPdfDocument {
@@ -75,11 +75,11 @@
   };
 
   additionalSourcesDoc = builtins.head additionalSourcesProcessing.processedDocuments;
-  additionalSourcesDrv = additionalSourcesProcessing.mkDoc additionalSourcesDoc;
+  additionalSourcesDrv = (additionalSourcesProcessing.mkDoc additionalSourcesDoc).build;
   commonSourcesDoc = builtins.head commonSourcesProcessing.processedDocuments;
-  commonSourcesDrv = commonSourcesProcessing.mkDoc commonSourcesDoc;
+  commonSourcesDrv = (commonSourcesProcessing.mkDoc commonSourcesDoc).build;
   precedenceDoc = builtins.head precedenceProcessing.processedDocuments;
-  precedenceDrv = precedenceProcessing.mkDoc precedenceDoc;
+  precedenceDrv = (precedenceProcessing.mkDoc precedenceDoc).build;
 in {
   testAdditionalSourcesAreScannedForPackages = {
     expr = additionalSourcesDoc.discovered ? xcolor;
