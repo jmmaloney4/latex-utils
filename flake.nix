@@ -58,6 +58,9 @@
 
         nodejs = {
           enable = true;
+          # The default (inputs.self.outPath) is a string, which jackpkgs'
+          # lib.fileset-based pnpm source narrowing rejects. Pass a real path.
+          projectRoot = ./.;
           pnpmDepsHash = "sha256-vuOUNclFYpORBZpK1/06Ma0SdkCHbXQTbQ6ezRqt5KU=";
         };
 
