@@ -20,7 +20,7 @@ jobs:
     # than run with an empty token.
     if: >-
       vars.ADD_TO_PROJECT_ENABLED == 'true' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
-    uses: jmmaloney4/sector7/.github/workflows/add-to-project.yml@fbee96901c52c589ec647eeb800d5e1ee5e2d1b9 # main
+    uses: jmmaloney4/sector7/.github/workflows/add-to-project.yml@3ed6db935fa765fac87ba69fde4703ce7b6cb37e # main
     with:
       runs-on: '["self-hosted","light"]'
     secrets:
