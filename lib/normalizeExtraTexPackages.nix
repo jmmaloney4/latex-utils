@@ -88,7 +88,8 @@
     extraTexPackages,
     discoveredPackages,
   }:
-    with lib; let
+    with lib;
+    let
       # Predicate for detecting TeX Live package wrapper objects (2024+ era)
       # These are the attrsets returned by buildTexLivePackage that contain
       # a 'pkgs' list with the actual derivations.
