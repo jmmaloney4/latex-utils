@@ -14,7 +14,7 @@ permissions:
   statuses: read
 jobs:
   nix:
-    uses: jmmaloney4/sector7/.github/workflows/nix.yml@0e3faf41a0a46e73e3951963dd12ab58a9df49bc # sector7#578 merge (drvPath handoff, seven#1682)
+    uses: jmmaloney4/sector7/.github/workflows/nix.yml@c479e36be1e1f651fb85e755d41fe11b72a3c5d4 # sector7#593 merge (sector7#588)
     with:
       runs-on: '["self-hosted","heavy"]'
       repository: ${{ github.repository }}
