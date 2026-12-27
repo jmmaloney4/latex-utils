@@ -67,7 +67,7 @@
           name = "thesis.pdf";
           src = ./thesis;
           extraTexPackages = discovered:
-          # Add algorithm packages if algorithms are used
+            # Add algorithm packages if algorithms are used
             if builtins.hasAttr "algorithm" discovered
             then [
               "algorithmicx"
@@ -229,4 +229,3 @@
 # 5. **Unified environment** includes all packages from all sources
 # 6. **Platform-specific** package handling with functions
 # 7. **Custom apps** can leverage the unified environment
-
