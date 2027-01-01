@@ -1,0 +1,10 @@
+\documentclass{article}
+% Loaded on purpose without a matching extraTexPackages entry: this fixture
+% exists to prove that a package read from a source line reaches the build.
+\usepackage{braket}
+\begin{document}
+% Typeset only when the package really arrived. latexmk runs with -f, and TeX
+% recovers from an undefined \braket by dropping that one token and typesetting
+% its argument, so an ungated marker would appear either way.
+\ifdefined\braket The discovered package $\braket{\mathrm{DISCOVEREDMARKER}}$ is loaded.\fi
+\end{document}

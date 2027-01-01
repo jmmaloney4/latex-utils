@@ -249,7 +249,7 @@ None. Every later direction below is cheap to add without a seam.
 Tasks 1–5 are tracked in **→ latex-utils#94**; task 6 in **→ garden#3673**.
 
 1. Extract `lib/finalizePdf.nix` from `mkLatexPdfDocument.nix`'s
-   install phase. No behaviour change, and the existing tests stay green.
+   install phase. No behavior change, and the existing tests stay green.
 2. Add `notebookType`, `latex-utils.notebooks`, `lib/mkMystPdfDocument.nix`,
    `lib/nbconvertTexPackages.nix` and the template extension.
 3. `outputs.nix` and `tex-environment.nix`: combined list, collision and

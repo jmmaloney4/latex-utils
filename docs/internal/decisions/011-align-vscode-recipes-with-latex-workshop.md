@@ -5,7 +5,7 @@
 
 ## Context
 
-- LaTeX Workshop deprecated the `latex-workshop.latex.toolchain` key in favour of the `latex-workshop.latex.tools` / `latex-workshop.latex.recipes` pair plus `latex-workshop.latex.recipe.default`.
+- LaTeX Workshop deprecated the `latex-workshop.latex.toolchain` key in favor of the `latex-workshop.latex.tools` / `latex-workshop.latex.recipes` pair plus `latex-workshop.latex.recipe.default`.
 - Our VS Code settings generator (`modules/latex-utils/vscode-integration.nix`) still emits `latex-workshop.latex.toolchain` and never writes the recipe settings bundle we already render.
 - Because the generated settings omit the modern recipe fields, VS Code falls back to its built-in defaults; the configured engine (e.g., `xelatex`) never propagates, and checks/tests around `vscodeRecipesPackage` are effectively dead code.
 - Every `nix develop` run re-symlinks `.vscode/settings.json` to the outdated JSON, so users cannot easily override this without fighting the shell hook.

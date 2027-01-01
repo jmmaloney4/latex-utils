@@ -55,15 +55,22 @@
       moduleExtraTexPackages = [];
       inherit (t) unifiedTexEnv ltexLsWrapped unifiedTexShell latexmkWrapper;
     };
-    fake = x: pkgs.runCommand x.name {} "echo ${x.name} > $out";
+    # Like the real builders: `mkDoc` gets a processed-document record and
+    # returns its builds, `mkNotebook` gets the notebook itself.
+    fakeDoc = processed: {
+      build = pkgs.runCommand processed.doc.name {} "echo ${processed.doc.name} > $out";
+      check = pkgs.runCommand "check-${processed.doc.name}" {} "echo ${processed.doc.name} > $out";
+    };
+    fakeNotebook = nb: pkgs.runCommand nb.name {} "echo ${nb.name} > $out";
   in
     import ../modules/latex-utils/outputs.nix {
       config.latex-utils.vscodeShell = v.latexUtilsVSCodeFragment;
-      inherit lib pkgs documents notebooks;
+      inherit lib pkgs notebooks;
+      processedDocuments = p.processedDocuments;
       enableVSCode = false;
       flakeCheck = false;
-      mkDoc = fake;
-      mkNotebook = fake;
+      mkDoc = fakeDoc;
+      mkNotebook = fakeNotebook;
       unifiedPackages = t.unifiedPackages;
       unifiedTexShell = t.unifiedTexShell;
       vscodeIntegration = v.vscodeIntegration;
@@ -200,7 +207,7 @@ in {
     expected = true;
   };
 
-  # Silently keeping the last entry used to be the behaviour for LaTeX
+  # Silently keeping the last entry used to be the behavior for LaTeX
   # documents too.
   testCollisionBetweenTwoLatexDocumentsRefused = {
     expr = refused {documents = [(doc "x.pdf") (doc "x.pdf")];};
